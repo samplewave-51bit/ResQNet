@@ -1,0 +1,10 @@
+{
+  "name": "ResQNet Emergency Care",
+  "short_name": "ResQNet",
+  "description": "Emergency Care that Saves Crash Victims",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#dc2626",
+  "icons": []
+}
