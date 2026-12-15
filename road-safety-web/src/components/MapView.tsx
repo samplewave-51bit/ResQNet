@@ -1,0 +1,120 @@
+import { useEffect, useRef } from 'react';
+import L from 'leaflet';
+import {
+  BENGALURU_DEFAULT_CENTER,
+  type Coordinates,
+  type GridCoverageItem,
+} from '@samplewave-51bit/dispatch-core';
+
+interface MapViewProps {
+  center?: Coordinates;
+  incidentLocation?: Coordinates | null;
+  responderLocation?: Coordinates | null;
+  grids?: GridCoverageItem[];
+  onPickLocation?: (coords: Coordinates) => void;
+  heightClassName?: string;
+}
+
+export function MapView({
+  center = BENGALURU_DEFAULT_CENTER,
+  incidentLocation,
+  responderLocation,
+  grids = [],
+  onPickLocation,
+  heightClassName = 'h-72',
+}: MapViewProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const map = L.map(containerRef.current).setView(
+      [center.latitude, center.longitude],
+      13,
+    );
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
+
+    const group = L.layerGroup().addTo(map);
+    mapRef.current = map;
+    layerGroupRef.current = group;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      layerGroupRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !onPickLocation) return;
+    const handler = (e: L.LeafletMouseEvent) => {
+      onPickLocation({ latitude: e.latlng.lat, longitude: e.latlng.lng });
+    };
+    map.on('click', handler);
+    return () => {
+      map.off('click', handler);
+    };
+  }, [onPickLocation]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const group = layerGroupRef.current;
+    if (!map || !group) return;
+
+    group.clearLayers();
+
+    for (const g of grids) {
+      if (g.boundaryGeoJson.length >= 3) {
+        L.polygon(g.boundaryGeoJson, {
+          color: g.isUnderstaffed ? '#ef4444' : '#22c55e',
+          fillColor: g.isUnderstaffed ? '#ef4444' : '#22c55e',
+          fillOpacity: 0.25,
+          weight: 2,
+        })
+          .bindPopup(
+            `<strong>${g.name ?? g.gridId}</strong><br/>Available: ${g.availableAmbulances}/${g.minAmbulances}`,
+          )
+          .addTo(group);
+      }
+    }
+
+    if (incidentLocation) {
+      L.circleMarker([incidentLocation.latitude, incidentLocation.longitude], {
+        radius: 10,
+        color: '#ffffff',
+        fillColor: '#dc2626',
+        fillOpacity: 0.95,
+        weight: 2,
+      })
+        .bindPopup('Crash Incident Location')
+        .addTo(group);
+      map.setView([incidentLocation.latitude, incidentLocation.longitude], 14);
+    }
+
+    if (responderLocation) {
+      L.circleMarker([responderLocation.latitude, responderLocation.longitude], {
+        radius: 8,
+        color: '#ffffff',
+        fillColor: '#2563eb',
+        fillOpacity: 0.95,
+        weight: 2,
+      })
+        .bindPopup('Assigned Responder')
+        .addTo(group);
+    }
+  }, [incidentLocation, responderLocation, grids]);
+
+  return (
+    <div
+      ref={containerRef}
+      className={`w-full rounded-xl border border-slate-700 overflow-hidden ${heightClassName}`}
+      aria-label="Interactive emergency map"
+    />
+  );
+}
