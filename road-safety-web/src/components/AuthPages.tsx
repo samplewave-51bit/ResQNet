@@ -169,12 +169,12 @@ export function LoginPage() {
 
         <div className="space-y-3">
           <label className="block text-sm">
-            <span className="font-semibold text-slate-700">Phone or Email</span>
+            <span className="font-semibold text-slate-700">Username or Email</span>
             <input
               type="text"
               value={phoneOrEmail}
               onChange={(e) => setPhoneOrEmail(e.target.value)}
-              placeholder="e.g., +919900000301 or citizen@roadsafety.local"
+              placeholder="e.g., citizen, ambulance1, doctor"
               className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
             />
           </label>
@@ -228,6 +228,7 @@ export function RegisterPage() {
   const navigate = useNavigate();
 
   const [role, setRole] = useState<'BYSTANDER' | 'AMBULANCE' | 'PROFESSIONAL'>('BYSTANDER');
+  const [username, setUsername] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -253,6 +254,10 @@ export function RegisterPage() {
 
   const handleSubmit = async () => {
     setError(null);
+    if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(username.trim())) {
+      setError('Username must be 3-32 characters (letters, numbers, ., _, or -).');
+      return;
+    }
     if (name.trim().length < 2) {
       setError('Full name must be at least 2 characters.');
       return;
@@ -274,6 +279,7 @@ export function RegisterPage() {
     setLoading(true);
     try {
       const auth = await api.register({
+        username: username.trim().toLowerCase(),
         name: name.trim(),
         phone: phone.trim(),
         email: email.trim() || undefined,
@@ -353,6 +359,17 @@ export function RegisterPage() {
             {error}
           </div>
         )}
+
+        <label className="block text-sm">
+          <span className="font-semibold text-slate-700">Username</span>
+          <input
+            type="text"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            placeholder="e.g., aarav_citizen, dr_mehta, amb_blr_4"
+          />
+        </label>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm">
@@ -452,7 +469,18 @@ export function RegisterPage() {
 
         {role === 'PROFESSIONAL' && (
           <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm">
+          <span className="font-semibold text-slate-700">Username</span>
+          <input
+            type="text"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            placeholder="e.g., aarav_citizen, dr_mehta, amb_blr_4"
+          />
+        </label>
+
+        <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 <span className="font-semibold text-slate-700">Medical Role</span>
                 <select

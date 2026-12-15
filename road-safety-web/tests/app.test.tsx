@@ -139,9 +139,9 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     renderWithRoute('/login');
-    const phoneInput = screen.getByPlaceholderText(/citizen@roadsafety.local/i);
+    const usernameInput = screen.getByPlaceholderText(/citizen, ambulance1, doctor/i);
     const passwordInput = screen.getByPlaceholderText(/Enter your password/i);
-    fireEvent.change(phoneInput, { target: { value: '+919900000301' } });
+    fireEvent.change(usernameInput, { target: { value: 'citizen' } });
     fireEvent.change(passwordInput, { target: { value: 'Citizen@2026!' } });
     fireEvent.click(screen.getByRole('button', { name: /Show password/i }));
     expect(passwordInput).toHaveAttribute('type', 'text');
@@ -189,6 +189,9 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
 
   it('prompts missing password requirements during registration', async () => {
     renderWithRoute('/register');
+    fireEvent.change(screen.getByPlaceholderText(/aarav_citizen/i), {
+      target: { value: 'test_user_1' },
+    });
     fireEvent.change(screen.getByPlaceholderText(/Aarav Sharma/i), {
       target: { value: 'Test User' },
     });

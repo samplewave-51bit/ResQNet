@@ -28,6 +28,7 @@ export type LicenseReviewStatus =
 
 export interface SessionUser {
   id: string;
+  username?: string;
   role: UserRole;
   name: string;
   phone: string;
@@ -130,7 +131,7 @@ export const api = {
     });
   },
 
-  register(payload: RegisterRequest) {
+  register(payload: RegisterRequest & { username: string }) {
     return requestJson<SessionAuthResponse>('/api/v1/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
