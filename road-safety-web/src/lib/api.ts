@@ -1,6 +1,5 @@
 import type {
   AcceptIncidentResponse,
-  AuthResponse,
   CreateIncidentRequest,
   CreateIncidentResponse,
   GridCoverageResponse,
@@ -10,8 +9,71 @@ import type {
   PatchIncidentRequest,
   PresignMediaRequest,
   PresignMediaResponse,
-  ResponderSummary,
+  RegisterRequest,
+  UserRole,
+  WsServerEvent,
 } from '@samplewave-51bit/dispatch-core';
+
+export type MedicalSpecialty =
+  | 'PRIMARY_DOCTOR'
+  | 'PHYSICIAN'
+  | 'NURSE'
+  | 'SURGEON';
+
+export type LicenseReviewStatus =
+  | 'UNSUBMITTED'
+  | 'PENDING'
+  | 'VERIFIED'
+  | 'REJECTED';
+
+export interface SessionUser {
+  id: string;
+  role: UserRole;
+  name: string;
+  phone: string;
+  email?: string | null;
+  isVerified: boolean;
+  needsRoleSelection?: boolean;
+}
+
+export interface SessionAuthResponse {
+  accessToken: string;
+  refreshToken: string;
+  user: SessionUser;
+}
+
+export interface ExtendedResponderProfile {
+  userId: string;
+  name: string;
+  responderType: 'AMBULANCE' | 'PROFESSIONAL';
+  vehicleNumber: string | null;
+  licenseOrCertId: string;
+  medicalSpecialty: MedicalSpecialty | null;
+  licenseDocumentName: string | null;
+  licenseReviewStatus: LicenseReviewStatus;
+  licenseRejectionReason: string | null;
+  verificationStatus: 'PENDING' | 'VERIFIED' | 'SUSPENDED';
+  operationalStatus: OperationalStatus;
+  currentLocation: { latitude: number; longitude: number } | null;
+  currentGridId: string | null;
+  lastSeenAt: string;
+}
+
+export interface ResponderHistoryResponse {
+  totalAssigned: number;
+  totalResolved: number;
+  items: Array<{
+    assignmentId: string;
+    incidentId: string;
+    gridId: string;
+    location: { latitude: number; longitude: number };
+    incidentStatus: IncidentStatus;
+    assignmentStatus: 'ACTIVE' | 'CANCELLED' | 'COMPLETED';
+    severityEstimate: string;
+    acceptedAt: string;
+    resolvedAt: string | null;
+  }>;
+}
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '';
 
@@ -53,9 +115,59 @@ async function requestJson<T>(
 }
 
 export const api = {
-  createIncident(payload: CreateIncidentRequest) {
+  getPublicStats() {
+    return requestJson<{
+      monitoredGrids: number;
+      availableResponders: number;
+      totalResponders: number;
+    }>('/api/v1/public/stats');
+  },
+
+  login(phoneOrEmail: string, password: string) {
+    return requestJson<SessionAuthResponse>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ phoneOrEmail, password }),
+    });
+  },
+
+  register(payload: RegisterRequest) {
+    return requestJson<SessionAuthResponse>('/api/v1/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  googleAuth(payload: { email: string; name: string; googleSub?: string }) {
+    return requestJson<SessionAuthResponse>('/api/v1/auth/google', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  completeOnboarding(
+    token: string,
+    payload: {
+      role: 'BYSTANDER' | 'AMBULANCE' | 'PROFESSIONAL';
+      phone?: string;
+      vehicleNumber?: string;
+      licenseOrCertId?: string;
+      medicalSpecialty?: MedicalSpecialty;
+      licenseDocumentName?: string;
+    },
+  ) {
+    return requestJson<SessionAuthResponse>('/api/v1/auth/onboarding', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  createIncident(payload: CreateIncidentRequest, bearer?: string) {
+    const headers: Record<string, string> = {};
+    if (bearer) headers.Authorization = `Bearer ${bearer}`;
     return requestJson<CreateIncidentResponse>('/api/v1/incidents', {
       method: 'POST',
+      headers,
       body: JSON.stringify(payload),
     });
   },
@@ -106,7 +218,7 @@ export const api = {
       try {
         const res = await fetch(uploadUrl, {
           method: 'PUT',
-          headers: { 'Content-Type': file.type },
+          headers: { 'Content-Type': file.type || 'application/octet-stream' },
           body: file,
         });
         if (res.ok) return;
@@ -136,16 +248,44 @@ export const api = {
     );
   },
 
-  login(phoneOrEmail: string, password: string) {
-    return requestJson<AuthResponse>('/api/v1/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ phoneOrEmail, password }),
+  getMyResponderProfile(token: string) {
+    return requestJson<ExtendedResponderProfile>('/api/v1/responders/me', {
+      headers: { Authorization: `Bearer ${token}` },
     });
   },
 
-  getMyResponderProfile(token: string) {
-    return requestJson<ResponderSummary>('/api/v1/responders/me', {
+  getMyAlerts(token: string) {
+    return requestJson<{
+      alerts: Array<Extract<WsServerEvent, { type: 'incident.alert' }>>;
+    }>('/api/v1/responders/me/alerts', {
       headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  getMyHistory(token: string) {
+    return requestJson<ResponderHistoryResponse>('/api/v1/responders/me/history', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  updatePractitionerLicense(
+    token: string,
+    payload: {
+      medicalSpecialty: MedicalSpecialty;
+      licenseOrCertId: string;
+      licenseDocumentName: string;
+    },
+  ) {
+    return requestJson<{
+      medicalSpecialty: MedicalSpecialty;
+      licenseOrCertId: string;
+      licenseDocumentName: string;
+      licenseReviewStatus: LicenseReviewStatus;
+      licenseRejectionReason: string | null;
+    }>('/api/v1/responders/me/license', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
     });
   },
 

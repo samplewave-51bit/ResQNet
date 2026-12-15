@@ -1,0 +1,620 @@
+import { useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Ambulance, CheckCircle2, ShieldCheck, Siren, Stethoscope, Upload } from 'lucide-react';
+import { api, type MedicalSpecialty } from '../lib/api';
+import { getHomePathForRole, useAuth } from '../lib/auth-context';
+
+const DEMO_ACCOUNTS = [
+  { label: 'Citizen (Aarav)', phone: '+919900000301', badge: 'bg-rose-50 text-rose-700 border-rose-200' },
+  { label: 'Ambulance 1 (Silk Board)', phone: '+919900000101', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
+  { label: 'Ambulance 2 (Silk Board)', phone: '+919900000102', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
+  { label: 'Dr. Ananya (Practitioner)', phone: '+919900000201', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  { label: 'Ops Control (Admin)', phone: '+919900000001', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+];
+
+function GoogleButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full inline-flex items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs hover:bg-slate-50 transition-colors"
+    >
+      <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          fill="#4285F4"
+          d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+        />
+        <path
+          fill="#34A853"
+          d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+        />
+        <path
+          fill="#FBBC05"
+          d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+        />
+        <path
+          fill="#EA4335"
+          d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+        />
+      </svg>
+      Continue with Google
+    </button>
+  );
+}
+
+export function LoginPage() {
+  const { user, setSession } = useAuth();
+  const navigate = useNavigate();
+  const [phoneOrEmail, setPhoneOrEmail] = useState('+919900000301');
+  const [password, setPassword] = useState('Password123!');
+  const [showGoogleModal, setShowGoogleModal] = useState(false);
+  const [googleEmail, setGoogleEmail] = useState('');
+  const [googleName, setGoogleName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  if (user) {
+    return <Navigate to={getHomePathForRole(user)} replace />;
+  }
+
+  const handleLogin = async (id = phoneOrEmail, pw = password) => {
+    setError(null);
+    setLoading(true);
+    try {
+      const auth = await api.login(id, pw);
+      setSession(auth);
+      navigate(getHomePathForRole(auth.user), { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Login failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSubmit = async () => {
+    if (!googleEmail.trim() || !googleName.trim()) {
+      setError('Please enter your Google name and email');
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      const auth = await api.googleAuth({
+        email: googleEmail.trim(),
+        name: googleName.trim(),
+      });
+      setSession(auth);
+      navigate(getHomePathForRole(auth.user), { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google sign-in failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-md py-8 space-y-6">
+      <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm space-y-5">
+        <div className="text-center">
+          <h1 className="text-2xl font-extrabold text-slate-900">
+            Sign in to ResQNet
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Access your citizen, ambulance, or medical practitioner workspace
+          </p>
+        </div>
+
+        <GoogleButton onClick={() => setShowGoogleModal(true)} />
+
+        {showGoogleModal && (
+          <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 space-y-3">
+            <p className="text-xs font-bold text-sky-900">
+              Google Account Sign-In
+            </p>
+            <input
+              type="text"
+              placeholder="Full Name (e.g., Priya Nair)"
+              value={googleName}
+              onChange={(e) => setGoogleName(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            />
+            <input
+              type="email"
+              placeholder="Google Email (e.g., priya@gmail.com)"
+              value={googleEmail}
+              onChange={(e) => setGoogleEmail(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void handleGoogleSubmit()}
+                className="flex-1 rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold text-white hover:bg-sky-500"
+              >
+                Authenticate with Google
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowGoogleModal(false)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="relative">
+          <div className="absolute inset-0 flex items-center">
+            <span className="w-full border-t border-slate-200" />
+          </div>
+          <div className="relative flex justify-center text-xs uppercase">
+            <span className="bg-white px-2 text-slate-400 font-semibold">
+              Or sign in with phone / email
+            </span>
+          </div>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+          >
+            {error}
+          </div>
+        )}
+
+        <div className="space-y-3">
+          <label className="block text-sm">
+            <span className="font-semibold text-slate-700">Phone or Email</span>
+            <input
+              type="text"
+              value={phoneOrEmail}
+              onChange={(e) => setPhoneOrEmail(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="font-semibold text-slate-700">Password</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void handleLogin()}
+            className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+          >
+            {loading ? 'Signing in...' : 'Sign In'}
+          </button>
+        </div>
+
+        <p className="text-center text-xs text-slate-500">
+          New to ResQNet?{' '}
+          <Link to="/register" className="font-bold text-rose-600 hover:underline">
+            Create an account
+          </Link>
+        </p>
+      </div>
+
+      {/* Pre-defined Demo Access */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+        <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+          Pre-Defined Quick Access (Password: Password123!)
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {DEMO_ACCOUNTS.map((acc) => (
+            <button
+              key={acc.phone}
+              type="button"
+              onClick={() => {
+                setPhoneOrEmail(acc.phone);
+                setPassword('Password123!');
+                void handleLogin(acc.phone, 'Password123!');
+              }}
+              className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-opacity hover:opacity-80 ${acc.badge}`}
+            >
+              {acc.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function RegisterPage() {
+  const { user, setSession } = useAuth();
+  const navigate = useNavigate();
+
+  const [role, setRole] = useState<'BYSTANDER' | 'AMBULANCE' | 'PROFESSIONAL'>('BYSTANDER');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [vehicleNumber, setVehicleNumber] = useState('');
+  const [specialty, setSpecialty] = useState<MedicalSpecialty>('PRIMARY_DOCTOR');
+  const [licenseId, setLicenseId] = useState('');
+  const [licenseDocName, setLicenseDocName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  if (user) {
+    return <Navigate to={getHomePathForRole(user)} replace />;
+  }
+
+  const handleSubmit = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      const auth = await api.register({
+        name: name.trim(),
+        phone: phone.trim(),
+        email: email.trim() || undefined,
+        password,
+        role,
+        consentLocationShare: true,
+        responderProfile:
+          role === 'AMBULANCE'
+            ? {
+                responderType: 'AMBULANCE',
+                vehicleNumber: vehicleNumber.trim() || undefined,
+                licenseOrCertId: licenseId.trim() || 'AMB-REG-001',
+              }
+            : role === 'PROFESSIONAL'
+              ? {
+                  responderType: 'PROFESSIONAL',
+                  licenseOrCertId: licenseId.trim() || 'MED-REG-001',
+                }
+              : undefined,
+      });
+
+      if (role === 'PROFESSIONAL' && auth.accessToken) {
+        await api.updatePractitionerLicense(auth.accessToken, {
+          medicalSpecialty: specialty,
+          licenseOrCertId: licenseId.trim() || 'MED-REG-001',
+          licenseDocumentName: licenseDocName || 'license-upload.pdf',
+        });
+      }
+
+      setSession(auth);
+      navigate(getHomePathForRole(auth.user), { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Registration failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-lg py-8">
+      <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm space-y-5">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900">
+            Create your ResQNet account
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Choose your role in the emergency response network.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              ['BYSTANDER', 'Citizen', Siren],
+              ['AMBULANCE', 'Ambulance', Ambulance],
+              ['PROFESSIONAL', 'Practitioner', Stethoscope],
+            ] as const
+          ).map(([r, label, Icon]) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => setRole(r)}
+              className={`flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs font-bold transition-all ${
+                role === r
+                  ? 'border-slate-900 bg-slate-900 text-white shadow-xs'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {error && (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+            {error}
+          </div>
+        )}
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">
+            <span className="font-semibold text-slate-700">Full Name</span>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              placeholder="Aarav Sharma"
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="font-semibold text-slate-700">Phone Number</span>
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              placeholder="+919876543210"
+            />
+          </label>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">
+            <span className="font-semibold text-slate-700">Email (Optional)</span>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              placeholder="name@example.com"
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="font-semibold text-slate-700">Password (8+ chars)</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </label>
+        </div>
+
+        {role === 'AMBULANCE' && (
+          <div className="grid gap-3 sm:grid-cols-2 rounded-xl border border-sky-200 bg-sky-50/60 p-4">
+            <label className="block text-sm">
+              <span className="font-semibold text-slate-700">Vehicle Number</span>
+              <input
+                type="text"
+                value={vehicleNumber}
+                onChange={(e) => setVehicleNumber(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                placeholder="KA-01-G-1089"
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="font-semibold text-slate-700">Ambulance Permit ID</span>
+              <input
+                type="text"
+                value={licenseId}
+                onChange={(e) => setLicenseId(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                placeholder="AMB-KA-9001"
+              />
+            </label>
+          </div>
+        )}
+
+        {role === 'PROFESSIONAL' && (
+          <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="font-semibold text-slate-700">Medical Role</span>
+                <select
+                  value={specialty}
+                  onChange={(e) => setSpecialty(e.target.value as MedicalSpecialty)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="PRIMARY_DOCTOR">Primary Doctor</option>
+                  <option value="PHYSICIAN">Physician</option>
+                  <option value="NURSE">Nurse</option>
+                  <option value="SURGEON">Surgeon</option>
+                </select>
+              </label>
+              <label className="block text-sm">
+                <span className="font-semibold text-slate-700">Medical License ID</span>
+                <input
+                  type="text"
+                  value={licenseId}
+                  onChange={(e) => setLicenseId(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  placeholder="KMC-12345"
+                />
+              </label>
+            </div>
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-emerald-400 bg-white px-3 py-2.5 text-xs font-semibold text-emerald-800">
+              <Upload className="h-4 w-4" />
+              {licenseDocName ? `Selected: ${licenseDocName}` : 'Upload Medical License (PDF/Image)'}
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                className="hidden"
+                onChange={(e) => setLicenseDocName(e.target.files?.[0]?.name ?? '')}
+              />
+            </label>
+          </div>
+        )}
+
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => void handleSubmit()}
+          className="w-full rounded-xl bg-rose-600 px-4 py-3 text-sm font-bold text-white hover:bg-rose-500 disabled:opacity-60"
+        >
+          {loading ? 'Creating account...' : 'Create Account'}
+        </button>
+
+        <p className="text-center text-xs text-slate-500">
+          Already registered?{' '}
+          <Link to="/login" className="font-bold text-slate-900 hover:underline">
+            Sign in
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function OnboardingPage() {
+  const { token, user, setSession } = useAuth();
+  const navigate = useNavigate();
+
+  const [role, setRole] = useState<'BYSTANDER' | 'AMBULANCE' | 'PROFESSIONAL'>('BYSTANDER');
+  const [phone, setPhone] = useState(user?.phone ?? '');
+  const [vehicleNumber, setVehicleNumber] = useState('');
+  const [specialty, setSpecialty] = useState<MedicalSpecialty>('PRIMARY_DOCTOR');
+  const [licenseId, setLicenseId] = useState('');
+  const [licenseDocName, setLicenseDocName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  if (!user || !token) return <Navigate to="/login" replace />;
+  if (!user.needsRoleSelection) return <Navigate to={getHomePathForRole(user)} replace />;
+
+  const handleComplete = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      const auth = await api.completeOnboarding(token, {
+        role,
+        phone: phone.trim() || undefined,
+        vehicleNumber: vehicleNumber.trim() || undefined,
+        licenseOrCertId: licenseId.trim() || undefined,
+        medicalSpecialty: role === 'PROFESSIONAL' ? specialty : undefined,
+        licenseDocumentName: licenseDocName || undefined,
+      });
+      setSession(auth);
+      navigate(getHomePathForRole(auth.user), { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Onboarding failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-lg py-8">
+      <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm space-y-5">
+        <div className="flex items-center gap-2 text-emerald-700 text-xs font-bold">
+          <CheckCircle2 className="h-4 w-4" />
+          Signed in with Google as {user.name} ({user.email})
+        </div>
+        <h1 className="text-2xl font-extrabold text-slate-900">
+          What would you like to register as?
+        </h1>
+
+        <div className="grid gap-3">
+          {(
+            [
+              ['BYSTANDER', 'Common Citizen', 'Report accidents and track live rescue units', Siren],
+              ['AMBULANCE', 'Ambulance Unit', 'Receive crash alerts, dispatch, and track history', Ambulance],
+              ['PROFESSIONAL', 'Medical Practitioner', 'Primary doctor, physician, nurse, or surgeon on call', Stethoscope],
+            ] as const
+          ).map(([r, title, desc, Icon]) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => setRole(r)}
+              className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-all ${
+                role === r
+                  ? 'border-slate-900 bg-slate-50 ring-2 ring-slate-900/10'
+                  : 'border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <Icon className="h-5 w-5 text-slate-800 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-sm font-bold text-slate-900">{title}</p>
+                <p className="text-xs text-slate-500">{desc}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+
+        <label className="block text-sm">
+          <span className="font-semibold text-slate-700">Contact Phone</span>
+          <input
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          />
+        </label>
+
+        {role === 'AMBULANCE' && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input
+              type="text"
+              placeholder="Vehicle Number (e.g., KA-01-G-1089)"
+              value={vehicleNumber}
+              onChange={(e) => setVehicleNumber(e.target.value)}
+              className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              placeholder="Permit / License ID"
+              value={licenseId}
+              onChange={(e) => setLicenseId(e.target.value)}
+              className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+        )}
+
+        {role === 'PROFESSIONAL' && (
+          <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+            <select
+              value={specialty}
+              onChange={(e) => setSpecialty(e.target.value as MedicalSpecialty)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="PRIMARY_DOCTOR">Primary Doctor</option>
+              <option value="PHYSICIAN">Physician</option>
+              <option value="NURSE">Nurse</option>
+              <option value="SURGEON">Surgeon</option>
+            </select>
+            <input
+              type="text"
+              placeholder="Medical License ID (use INVALID-... to test rejection)"
+              value={licenseId}
+              onChange={(e) => setLicenseId(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-emerald-400 bg-white px-3 py-2 text-xs font-semibold text-emerald-800">
+              <Upload className="h-4 w-4" />
+              {licenseDocName ? `Uploaded: ${licenseDocName}` : 'Upload License Document'}
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                className="hidden"
+                onChange={(e) => setLicenseDocName(e.target.files?.[0]?.name ?? '')}
+              />
+            </label>
+          </div>
+        )}
+
+        {error && (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            {error}
+          </div>
+        )}
+
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => void handleComplete()}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white hover:bg-slate-800"
+        >
+          <ShieldCheck className="h-4 w-4" />
+          {loading ? 'Saving role...' : 'Continue to Workspace'}
+        </button>
+      </div>
+    </div>
+  );
+}
