@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { OAuth2Client } from 'google-auth-library';
 import {
   AcceptIncidentResponseSchema,
   CreateIncidentResponseSchema,
@@ -45,7 +46,10 @@ async function registerAmbulance(idx: number) {
 beforeAll(async () => {
   ctx = await buildApp({
     enableBackgroundWorker: false,
-    configOverrides: { jwtSecret: 'test-secret-key' },
+    configOverrides: {
+      jwtSecret: 'test-secret-key',
+      googleClientId: 'test-google-client-id.apps.googleusercontent.com',
+    },
   });
 });
 
@@ -270,20 +274,29 @@ describe('road-safety-api End-to-End & Concurrency', () => {
   });
 
   it('supports Google OAuth + role onboarding, practitioner license rejection, and responder history', async () => {
+    const verifySpy = vi
+      .spyOn(OAuth2Client.prototype, 'verifyIdToken')
+      .mockImplementation(async () => ({
+        getPayload: () => ({
+          sub: 'google-sub-vikram-1',
+          email: 'dr.vikram@gmail.com',
+          email_verified: true,
+          name: 'Dr. Vikram Mehta',
+        }),
+      }) as never);
+
     const googleRes = await ctx.app.inject({
       method: 'POST',
       url: '/api/v1/auth/google',
-      payload: {
-        email: 'dr.vikram@example.com',
-        name: 'Dr. Vikram Mehta',
-        googleSub: 'google-sub-vikram-1',
-      },
+      payload: { idToken: 'mock-verified-google-jwt' },
     });
+    verifySpy.mockRestore();
     expect(googleRes.statusCode).toBe(200);
     const googleBody = googleRes.json() as {
       accessToken: string;
-      user: { needsRoleSelection: boolean };
+      user: { username: string; needsRoleSelection: boolean };
     };
+    expect(googleBody.user.username).toBe('dr.vikram');
     expect(googleBody.user.needsRoleSelection).toBe(true);
 
     const onboardRes = await ctx.app.inject({

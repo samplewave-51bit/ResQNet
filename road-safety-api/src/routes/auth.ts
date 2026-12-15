@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { OAuth2Client } from 'google-auth-library';
 import {
   LoginRequestSchema,
   RegisterRequestSchema,
@@ -137,49 +138,84 @@ export function registerAuthRoutes(
   });
 
   app.post('/api/v1/auth/google', async (request, reply) => {
-    const body = request.body as {
-      email?: string;
-      name?: string;
-      username?: string;
-      password?: string;
-      googleSub?: string;
-    } | undefined;
+    const body = request.body as { idToken?: string } | undefined;
 
-    if (!body?.email || !body?.name) {
+    if (!body?.idToken) {
       return reply.status(400).send({
         error: {
           code: 'VALIDATION_ERROR',
-          message: 'Google email and name are required',
+          message: 'Google OAuth idToken is required',
         },
       });
     }
 
-    const emailNormalized = body.email.trim().toLowerCase();
-    const googleSub = body.googleSub ?? `google-${emailNormalized}`;
+    if (!config.googleClientId) {
+      return reply.status(503).send({
+        error: {
+          code: 'INTERNAL_ERROR',
+          message:
+            'Google OAuth is not configured on the server (set GOOGLE_CLIENT_ID in road-safety-api/.env).',
+        },
+      });
+    }
+
+    let googlePayload: { sub: string; email: string; name: string } | null = null;
+    try {
+      const oauthClient = new OAuth2Client(config.googleClientId);
+      const ticket = await oauthClient.verifyIdToken({
+        idToken: body.idToken,
+        audience: config.googleClientId,
+      });
+      const payload = ticket.getPayload();
+      if (!payload?.sub || !payload.email || !payload.email_verified) {
+        return reply.status(401).send({
+          error: {
+            code: 'UNAUTHORIZED',
+            message: 'Google token missing verified email or subject',
+          },
+        });
+      }
+      googlePayload = {
+        sub: payload.sub,
+        email: payload.email.toLowerCase(),
+        name: payload.name ?? payload.email.split('@')[0]!,
+      };
+    } catch {
+      return reply.status(401).send({
+        error: {
+          code: 'UNAUTHORIZED',
+          message: 'Invalid or expired Google ID token',
+        },
+      });
+    }
+
     let found =
-      (await store.findUserByGoogleSub(googleSub)) ??
-      (await store.findUserByEmail(emailNormalized));
+      (await store.findUserByGoogleSub(googlePayload.sub)) ??
+      (await store.findUserByEmail(googlePayload.email));
 
     if (!found) {
-      const derivedUsername = (
-        body.username?.trim() || emailNormalized.split('@')[0] || 'google_user'
-      )
+      let derivedUsername = googlePayload.email
+        .split('@')[0]!
         .toLowerCase()
         .replace(/[^a-z0-9_.-]/g, '_');
 
-      const passwordHash = await hashPassword(
-        body.password?.trim() || `Google@${googleSub}`,
+      if (await store.findUserByUsername(derivedUsername)) {
+        derivedUsername = `${derivedUsername}_${googlePayload.sub.slice(-4)}`;
+      }
+
+      const internalHash = await hashPassword(
+        `google-oidc-vouch-${googlePayload.sub}-${Date.now()}`,
       );
       const syntheticPhone = `+9190${String(Math.floor(10000000 + Math.random() * 89999999))}`;
       found = await store.createUser({
         username: derivedUsername,
         role: 'BYSTANDER',
-        name: body.name.trim(),
+        name: googlePayload.name,
         phone: syntheticPhone,
-        email: emailNormalized,
-        googleSub,
+        email: googlePayload.email,
+        googleSub: googlePayload.sub,
         needsRoleSelection: true,
-        passwordHash,
+        passwordHash: internalHash,
         verificationStatus: 'VERIFIED',
       });
     }
