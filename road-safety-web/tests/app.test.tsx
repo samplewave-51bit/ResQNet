@@ -142,7 +142,7 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
     const phoneInput = screen.getByPlaceholderText(/citizen@roadsafety.local/i);
     const passwordInput = screen.getByPlaceholderText(/Enter your password/i);
     fireEvent.change(phoneInput, { target: { value: '+919900000301' } });
-    fireEvent.change(passwordInput, { target: { value: 'Password123!' } });
+    fireEvent.change(passwordInput, { target: { value: 'Citizen@2026!' } });
     fireEvent.click(screen.getByRole('button', { name: /Show password/i }));
     expect(passwordInput).toHaveAttribute('type', 'text');
 
@@ -185,5 +185,23 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
       expect(screen.getByText(/Operations Grid Readiness/i)).toBeInTheDocument();
     });
     expect(screen.getAllByText(/UNDERSTAFFED/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('prompts missing password requirements during registration', async () => {
+    renderWithRoute('/register');
+    fireEvent.change(screen.getByPlaceholderText(/Aarav Sharma/i), {
+      target: { value: 'Test User' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/\+919876543210/i), {
+      target: { value: '+919876543219' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/8\+ chars, letters, numbers/i), {
+      target: { value: 'onlyletters' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Password is missing/i);
+    });
   });
 });

@@ -244,8 +244,33 @@ export function RegisterPage() {
     return <Navigate to={getHomePathForRole(user)} replace />;
   }
 
+  const passwordChecks = [
+    { label: 'At least 8 characters', ok: password.length >= 8 },
+    { label: 'At least one letter (A-Z, a-z)', ok: /[A-Za-z]/.test(password) },
+    { label: 'At least one number (0-9)', ok: /[0-9]/.test(password) },
+    { label: 'At least one special character (!@#$...)', ok: /[^A-Za-z0-9]/.test(password) },
+  ];
+
   const handleSubmit = async () => {
     setError(null);
+    if (name.trim().length < 2) {
+      setError('Full name must be at least 2 characters.');
+      return;
+    }
+    if (phone.trim().length < 7) {
+      setError('Please enter a valid phone number (minimum 7 digits).');
+      return;
+    }
+    const missing = passwordChecks.filter((c) => !c.ok).map((c) => c.label.toLowerCase());
+    if (missing.length > 0) {
+      setError(`Password is missing: ${missing.join(', ')}.`);
+      return;
+    }
+    if (role === 'PROFESSIONAL' && !licenseId.trim()) {
+      setError('Medical License ID is required for Medical Practitioners.');
+      return;
+    }
+
     setLoading(true);
     try {
       const auth = await api.register({
@@ -364,7 +389,7 @@ export function RegisterPage() {
             />
           </label>
           <label className="block text-sm">
-            <span className="font-semibold text-slate-700">Password (8+ chars)</span>
+            <span className="font-semibold text-slate-700">Password</span>
             <div className="relative mt-1 flex items-center">
               <button
                 type="button"
@@ -382,12 +407,23 @@ export function RegisterPage() {
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="8+ characters"
+                placeholder="8+ chars, letters, numbers & symbol"
                 className="w-full rounded-xl border border-slate-300 pl-10 pr-3 py-2 text-sm"
               />
             </div>
           </label>
         </div>
+
+        <ul className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px]">
+          {passwordChecks.map((c) => (
+            <li
+              key={c.label}
+              className={`font-medium ${c.ok ? 'text-emerald-700' : 'text-slate-500'}`}
+            >
+              {c.ok ? '✓' : '○'} {c.label}
+            </li>
+          ))}
+        </ul>
 
         {role === 'AMBULANCE' && (
           <div className="grid gap-3 sm:grid-cols-2 rounded-xl border border-sky-200 bg-sky-50/60 p-4">
