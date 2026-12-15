@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Ambulance, CheckCircle2, ShieldCheck, Siren, Stethoscope, Upload } from 'lucide-react';
+import {
+  Ambulance,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  Siren,
+  Stethoscope,
+  Upload,
+} from 'lucide-react';
 import { api, type MedicalSpecialty } from '../lib/api';
 import { getHomePathForRole, useAuth } from '../lib/auth-context';
-
-const DEMO_ACCOUNTS = [
-  { label: 'Citizen (Aarav)', phone: '+919900000301', badge: 'bg-rose-50 text-rose-700 border-rose-200' },
-  { label: 'Ambulance 1 (Silk Board)', phone: '+919900000101', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
-  { label: 'Ambulance 2 (Silk Board)', phone: '+919900000102', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
-  { label: 'Dr. Ananya (Practitioner)', phone: '+919900000201', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  { label: 'Ops Control (Admin)', phone: '+919900000001', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-];
 
 function GoogleButton({ onClick }: { onClick: () => void }) {
   return (
@@ -45,8 +46,9 @@ function GoogleButton({ onClick }: { onClick: () => void }) {
 export function LoginPage() {
   const { user, setSession } = useAuth();
   const navigate = useNavigate();
-  const [phoneOrEmail, setPhoneOrEmail] = useState('+919900000301');
-  const [password, setPassword] = useState('Password123!');
+  const [phoneOrEmail, setPhoneOrEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [showGoogleModal, setShowGoogleModal] = useState(false);
   const [googleEmail, setGoogleEmail] = useState('');
   const [googleName, setGoogleName] = useState('');
@@ -172,17 +174,33 @@ export function LoginPage() {
               type="text"
               value={phoneOrEmail}
               onChange={(e) => setPhoneOrEmail(e.target.value)}
+              placeholder="e.g., +919900000301 or citizen@roadsafety.local"
               className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
             />
           </label>
           <label className="block text-sm">
             <span className="font-semibold text-slate-700">Password</span>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-            />
+            <div className="relative mt-1 flex items-center">
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute left-3 text-slate-500 hover:text-slate-800 focus:outline-none"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              />
+            </div>
           </label>
           <button
             type="button"
@@ -201,29 +219,6 @@ export function LoginPage() {
           </Link>
         </p>
       </div>
-
-      {/* Pre-defined Demo Access */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
-        <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-          Pre-Defined Quick Access (Password: Password123!)
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {DEMO_ACCOUNTS.map((acc) => (
-            <button
-              key={acc.phone}
-              type="button"
-              onClick={() => {
-                setPhoneOrEmail(acc.phone);
-                setPassword('Password123!');
-                void handleLogin(acc.phone, 'Password123!');
-              }}
-              className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-opacity hover:opacity-80 ${acc.badge}`}
-            >
-              {acc.label}
-            </button>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }
@@ -237,6 +232,7 @@ export function RegisterPage() {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [vehicleNumber, setVehicleNumber] = useState('');
   const [specialty, setSpecialty] = useState<MedicalSpecialty>('PRIMARY_DOCTOR');
   const [licenseId, setLicenseId] = useState('');
@@ -369,12 +365,27 @@ export function RegisterPage() {
           </label>
           <label className="block text-sm">
             <span className="font-semibold text-slate-700">Password (8+ chars)</span>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-            />
+            <div className="relative mt-1 flex items-center">
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute left-3 text-slate-500 hover:text-slate-800 focus:outline-none"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="8+ characters"
+                className="w-full rounded-xl border border-slate-300 pl-10 pr-3 py-2 text-sm"
+              />
+            </div>
           </label>
         </div>
 

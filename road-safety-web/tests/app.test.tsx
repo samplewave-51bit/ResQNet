@@ -139,7 +139,14 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     renderWithRoute('/login');
-    fireEvent.click(screen.getByRole('button', { name: /Citizen \(Aarav\)/i }));
+    const phoneInput = screen.getByPlaceholderText(/citizen@roadsafety.local/i);
+    const passwordInput = screen.getByPlaceholderText(/Enter your password/i);
+    fireEvent.change(phoneInput, { target: { value: '+919900000301' } });
+    fireEvent.change(passwordInput, { target: { value: 'Password123!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Show password/i }));
+    expect(passwordInput).toHaveAttribute('type', 'text');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Sign In$/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /SEND EMERGENCY SOS NOW/i })).toBeInTheDocument();
