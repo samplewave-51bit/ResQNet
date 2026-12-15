@@ -138,16 +138,10 @@ export const api = {
     });
   },
 
-  googleAuth(payload: {
-    email: string;
-    name: string;
-    username?: string;
-    password?: string;
-    googleSub?: string;
-  }) {
+  googleAuth(idToken: string) {
     return requestJson<SessionAuthResponse>('/api/v1/auth/google', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ idToken }),
     });
   },
 

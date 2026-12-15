@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import {
   Ambulance,
@@ -13,39 +13,112 @@ import {
 import { api, type MedicalSpecialty } from '../lib/api';
 import { getHomePathForRole, useAuth } from '../lib/auth-context';
 
-const GOOGLE_PRESET_ACCOUNTS = [
-  { name: 'Priya Nair', email: 'priya.nair@gmail.com', defaultPw: 'Priya@Gmail26!' },
-  { name: 'Rahul Verma', email: 'rahul.verma@gmail.com', defaultPw: 'Rahul@Gmail26!' },
-  { name: 'Dr. Sneha Kulkarni', email: 'dr.sneha.k@gmail.com', defaultPw: 'Sneha@Gmail26!' },
-];
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (config: {
+            client_id: string;
+            callback: (response: { credential?: string }) => void;
+          }) => void;
+          renderButton: (
+            parent: HTMLElement,
+            options: Record<string, unknown>,
+          ) => void;
+        };
+      };
+    };
+  }
+}
 
-function GoogleButton({ onClick }: { onClick: () => void }) {
+function GoogleOAuthSection({
+  onCredential,
+  onError,
+}: {
+  onCredential: (idToken: string) => Promise<void>;
+  onError: (msg: string) => void;
+}) {
+  const buttonContainerRef = useRef<HTMLDivElement | null>(null);
+  const [configNotice, setConfigNotice] = useState(false);
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
+  useEffect(() => {
+    if (!googleClientId || !buttonContainerRef.current) return;
+    const gsi = window.google?.accounts?.id;
+    if (!gsi) return;
+
+    gsi.initialize({
+      client_id: googleClientId,
+      callback: (response) => {
+        if (response.credential) {
+          void onCredential(response.credential);
+        } else {
+          onError('Google did not return a valid identity credential.');
+        }
+      },
+    });
+
+    buttonContainerRef.current.innerHTML = '';
+    gsi.renderButton(buttonContainerRef.current, {
+      theme: 'outline',
+      size: 'large',
+      width: '360',
+      text: 'continue_with',
+    });
+  }, [googleClientId, onCredential, onError]);
+
+  if (googleClientId) {
+    return (
+      <div className="flex justify-center">
+        <div ref={buttonContainerRef} aria-label="Continue with Google" />
+      </div>
+    );
+  }
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="w-full inline-flex items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs hover:bg-slate-50 transition-colors"
-    >
-      <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          fill="#4285F4"
-          d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-        />
-        <path
-          fill="#34A853"
-          d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-        />
-        <path
-          fill="#FBBC05"
-          d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-        />
-        <path
-          fill="#EA4335"
-          d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-        />
-      </svg>
-      Continue with Google
-    </button>
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={() => setConfigNotice((prev) => !prev)}
+        className="w-full inline-flex items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs hover:bg-slate-50 transition-colors"
+      >
+        <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            fill="#4285F4"
+            d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+          />
+          <path
+            fill="#34A853"
+            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+          />
+          <path
+            fill="#FBBC05"
+            d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+          />
+          <path
+            fill="#EA4335"
+            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+          />
+        </svg>
+        Continue with Google
+      </button>
+      {configNotice && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1"
+        >
+          <p className="font-bold">Google OAuth Client ID Required</p>
+          <p>
+            Set <code>VITE_GOOGLE_CLIENT_ID</code> in{' '}
+            <code>road-safety-web/.env</code> and <code>GOOGLE_CLIENT_ID</code>{' '}
+            in <code>road-safety-api/.env</code> (with{' '}
+            <code>http://localhost:5173</code> as Authorized JavaScript Origin
+            in Google Cloud Console) to enable live Google Identity Services.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -55,24 +128,12 @@ export function LoginPage() {
   const [phoneOrEmail, setPhoneOrEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [showGoogleModal, setShowGoogleModal] = useState(false);
-  const [googleStep, setGoogleStep] = useState<'choose' | 'custom' | 'consent'>('choose');
-  const [googleEmail, setGoogleEmail] = useState('');
-  const [googleName, setGoogleName] = useState('');
-  const [googlePassword, setGooglePassword] = useState('');
-  const [allowProfile, setAllowProfile] = useState(true);
-  const [allowLocation, setAllowLocation] = useState(true);
-  const [allowMedia, setAllowMedia] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   if (user) {
     return <Navigate to={getHomePathForRole(user)} replace />;
   }
-
-  const derivedGoogleUsername = (googleEmail.trim().split('@')[0] || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9_.-]/g, '_');
 
   const handleLogin = async (id = phoneOrEmail, pw = password) => {
     setError(null);
@@ -88,24 +149,11 @@ export function LoginPage() {
     }
   };
 
-  const handleGoogleSubmit = async () => {
-    if (!googleEmail.trim() || !googleName.trim()) {
-      setError('Please enter your Google name and email');
-      return;
-    }
-    if (!allowProfile || !allowLocation) {
-      setError('Please allow profile and live location tracking to continue.');
-      return;
-    }
+  const handleGoogleCredential = async (idToken: string) => {
     setError(null);
     setLoading(true);
     try {
-      const auth = await api.googleAuth({
-        email: googleEmail.trim(),
-        name: googleName.trim(),
-        username: derivedGoogleUsername,
-        password: googlePassword,
-      });
+      const auth = await api.googleAuth(idToken);
       setSession(auth);
       navigate(getHomePathForRole(auth.user), { replace: true });
     } catch (err) {
@@ -127,184 +175,10 @@ export function LoginPage() {
           </p>
         </div>
 
-        <GoogleButton
-          onClick={() => {
-            setGoogleStep('choose');
-            setShowGoogleModal(true);
-          }}
+        <GoogleOAuthSection
+          onCredential={handleGoogleCredential}
+          onError={setError}
         />
-
-        {showGoogleModal && (
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3 shadow-xs">
-            {googleStep === 'choose' && (
-              <>
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold text-slate-900">
-                    Choose a Google account
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowGoogleModal(false)}
-                    className="text-xs text-slate-500 hover:text-slate-800"
-                  >
-                    Close
-                  </button>
-                </div>
-                <div className="space-y-2">
-                  {GOOGLE_PRESET_ACCOUNTS.map((acc) => (
-                    <button
-                      key={acc.email}
-                      type="button"
-                      onClick={() => {
-                        setGoogleName(acc.name);
-                        setGoogleEmail(acc.email);
-                        setGooglePassword(acc.defaultPw);
-                        setGoogleStep('consent');
-                      }}
-                      className="w-full flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left hover:bg-sky-50/60 transition-colors"
-                    >
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-600 text-xs font-bold text-white">
-                        {acc.name[0]}
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-slate-900">{acc.name}</p>
-                        <p className="text-[11px] text-slate-500">{acc.email}</p>
-                      </div>
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGoogleName('');
-                      setGoogleEmail('');
-                      setGooglePassword('');
-                      setGoogleStep('custom');
-                    }}
-                    className="w-full rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    + Use another Google account
-                  </button>
-                </div>
-              </>
-            )}
-
-            {googleStep === 'custom' && (
-              <div className="space-y-2.5">
-                <p className="text-xs font-bold text-slate-900">
-                  Sign in with your Google Account
-                </p>
-                <input
-                  type="text"
-                  placeholder="Full Name (e.g., Priya Nair)"
-                  value={googleName}
-                  onChange={(e) => setGoogleName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                />
-                <input
-                  type="email"
-                  placeholder="Google Email (e.g., priya.nair@gmail.com)"
-                  value={googleEmail}
-                  onChange={(e) => setGoogleEmail(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                />
-                <input
-                  type="password"
-                  placeholder="Google Account Password"
-                  value={googlePassword}
-                  onChange={(e) => setGooglePassword(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                />
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setGoogleStep('consent')}
-                    className="flex-1 rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold text-white hover:bg-sky-500"
-                  >
-                    Next
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGoogleStep('choose')}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
-                  >
-                    Back
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {googleStep === 'consent' && (
-              <div className="space-y-3">
-                <div>
-                  <p className="text-xs font-bold text-slate-900">
-                    ResQNet wants to access your Google Account
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    {googleName} ({googleEmail})
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-1">
-                  <p className="text-slate-600">
-                    Default Username:{' '}
-                    <strong className="text-slate-900">{derivedGoogleUsername || 'user'}</strong>
-                  </p>
-                  <p className="text-slate-600">
-                    Password:{' '}
-                    <strong className="text-slate-900">
-                      {googlePassword ? 'Synced with Google Account password' : 'Auto-linked'}
-                    </strong>
-                  </p>
-                </div>
-
-                <div className="space-y-1.5 text-xs text-slate-700">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={allowProfile}
-                      onChange={(e) => setAllowProfile(e.target.checked)}
-                    />
-                    Allow name, email, and profile info (Required)
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={allowLocation}
-                      onChange={(e) => setAllowLocation(e.target.checked)}
-                    />
-                    Allow live GPS location tracking for emergency dispatch (Required)
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={allowMedia}
-                      onChange={(e) => setAllowMedia(e.target.checked)}
-                    />
-                    Allow camera &amp; media access when reporting accidents
-                  </label>
-                </div>
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => void handleGoogleSubmit()}
-                    className="flex-1 rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold text-white hover:bg-sky-500 disabled:opacity-60"
-                  >
-                    Allow &amp; Continue
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGoogleStep('choose')}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
 
         <div className="relative">
           <div className="absolute inset-0 flex items-center">
@@ -477,6 +351,20 @@ export function RegisterPage() {
     }
   };
 
+  const handleGoogleCredential = async (idToken: string) => {
+    setError(null);
+    setLoading(true);
+    try {
+      const auth = await api.googleAuth(idToken);
+      setSession(auth);
+      navigate(getHomePathForRole(auth.user), { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google registration failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-lg py-8">
       <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm space-y-5">
@@ -485,8 +373,24 @@ export function RegisterPage() {
             Create your ResQNet account
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Choose your role in the emergency response network.
+            Register with Google or fill in your details below.
           </p>
+        </div>
+
+        <GoogleOAuthSection
+          onCredential={handleGoogleCredential}
+          onError={setError}
+        />
+
+        <div className="relative">
+          <div className="absolute inset-0 flex items-center">
+            <span className="w-full border-t border-slate-200" />
+          </div>
+          <div className="relative flex justify-center text-xs uppercase">
+            <span className="bg-white px-2 text-slate-400 font-semibold">
+              Or register manually
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
@@ -737,9 +641,14 @@ export function OnboardingPage() {
   return (
     <div className="mx-auto max-w-lg py-8">
       <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm space-y-5">
-        <div className="flex items-center gap-2 text-emerald-700 text-xs font-bold">
-          <CheckCircle2 className="h-4 w-4" />
-          Signed in with Google as {user.name} ({user.email})
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-emerald-700 text-xs font-bold">
+            <CheckCircle2 className="h-4 w-4" />
+            Verified via Google ({user.email})
+          </div>
+          <p className="text-xs text-slate-500">
+            Default Username: <strong className="text-slate-900">{user.username}</strong> (passwordless Google OAuth)
+          </p>
         </div>
         <h1 className="text-2xl font-extrabold text-slate-900">
           What would you like to register as?
