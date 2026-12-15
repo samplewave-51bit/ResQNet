@@ -140,6 +140,8 @@ export function registerAuthRoutes(
     const body = request.body as {
       email?: string;
       name?: string;
+      username?: string;
+      password?: string;
       googleSub?: string;
     } | undefined;
 
@@ -152,19 +154,29 @@ export function registerAuthRoutes(
       });
     }
 
-    const googleSub = body.googleSub ?? `google-${body.email.toLowerCase()}`;
+    const emailNormalized = body.email.trim().toLowerCase();
+    const googleSub = body.googleSub ?? `google-${emailNormalized}`;
     let found =
       (await store.findUserByGoogleSub(googleSub)) ??
-      (await store.findUserByEmail(body.email));
+      (await store.findUserByEmail(emailNormalized));
 
     if (!found) {
-      const passwordHash = await hashPassword(`google-oauth-${googleSub}`);
+      const derivedUsername = (
+        body.username?.trim() || emailNormalized.split('@')[0] || 'google_user'
+      )
+        .toLowerCase()
+        .replace(/[^a-z0-9_.-]/g, '_');
+
+      const passwordHash = await hashPassword(
+        body.password?.trim() || `Google@${googleSub}`,
+      );
       const syntheticPhone = `+9190${String(Math.floor(10000000 + Math.random() * 89999999))}`;
       found = await store.createUser({
+        username: derivedUsername,
         role: 'BYSTANDER',
         name: body.name.trim(),
         phone: syntheticPhone,
-        email: body.email.trim().toLowerCase(),
+        email: emailNormalized,
         googleSub,
         needsRoleSelection: true,
         passwordHash,
