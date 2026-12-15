@@ -52,7 +52,6 @@ export class MemoryDispatchStore implements DispatchStore {
   }
 
   private seedSync(): void {
-    const demoPasswordHash = bcrypt.hashSync('Password123!', 8);
     const now = new Date();
 
     const adminId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
@@ -63,7 +62,7 @@ export class MemoryDispatchStore implements DispatchStore {
       phone: '+919900000001',
       email: 'ops@roadsafety.local',
       needsRoleSelection: false,
-      passwordHash: demoPasswordHash,
+      passwordHash: bcrypt.hashSync('OpsAdmin#2026!', 8),
       isVerified: true,
       consentLocationShare: true,
       createdAt: now,
@@ -79,7 +78,7 @@ export class MemoryDispatchStore implements DispatchStore {
       phone: '+919900000301',
       email: 'citizen@roadsafety.local',
       needsRoleSelection: false,
-      passwordHash: demoPasswordHash,
+      passwordHash: bcrypt.hashSync('Citizen@2026!', 8),
       isVerified: true,
       consentLocationShare: true,
       createdAt: now,
@@ -96,6 +95,7 @@ export class MemoryDispatchStore implements DispatchStore {
       role: 'AMBULANCE' | 'PROFESSIONAL';
       name: string;
       phone: string;
+      password: string;
       vehicleNumber: string | null;
       licenseOrCertId: string;
       location: Coordinates;
@@ -105,6 +105,7 @@ export class MemoryDispatchStore implements DispatchStore {
         role: 'AMBULANCE',
         name: 'KA-01-EM-1081 (Silk Board)',
         phone: '+919900000101',
+        password: 'Amb1@Rescue26',
         vehicleNumber: 'KA-01-G-1081',
         licenseOrCertId: 'AMB-KA-1081',
         location: silkBoardCenter,
@@ -114,6 +115,7 @@ export class MemoryDispatchStore implements DispatchStore {
         role: 'AMBULANCE',
         name: 'KA-01-EM-1082 (Silk Board)',
         phone: '+919900000102',
+        password: 'Amb2@Rescue26',
         vehicleNumber: 'KA-01-G-1082',
         licenseOrCertId: 'AMB-KA-1082',
         location: {
@@ -126,6 +128,7 @@ export class MemoryDispatchStore implements DispatchStore {
         role: 'AMBULANCE',
         name: 'KA-04-EM-1083 (Hebbal)',
         phone: '+919900000103',
+        password: 'Amb3@Rescue26',
         vehicleNumber: 'KA-04-G-1083',
         licenseOrCertId: 'AMB-KA-1083',
         location: hebbalCenter,
@@ -135,6 +138,7 @@ export class MemoryDispatchStore implements DispatchStore {
         role: 'PROFESSIONAL',
         name: 'Dr. Ananya Rao (Trauma)',
         phone: '+919900000201',
+        password: 'Doctor@Care26!',
         vehicleNumber: null,
         licenseOrCertId: 'KMC-98765',
         location: marathahalliCenter,
@@ -149,7 +153,7 @@ export class MemoryDispatchStore implements DispatchStore {
         phone: r.phone,
         email: null,
         needsRoleSelection: false,
-        passwordHash: demoPasswordHash,
+        passwordHash: bcrypt.hashSync(r.password, 8),
         isVerified: true,
         consentLocationShare: true,
         createdAt: now,

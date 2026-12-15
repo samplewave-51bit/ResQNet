@@ -14,6 +14,15 @@ import {
 import type { AppConfig } from '../config.js';
 import type { DispatchStore, MedicalSpecialty } from '../store/types.js';
 
+function getMissingPasswordRequirements(password: string): string[] {
+  const missing: string[] = [];
+  if (password.length < 8) missing.push('at least 8 characters');
+  if (!/[A-Za-z]/.test(password)) missing.push('at least one letter');
+  if (!/[0-9]/.test(password)) missing.push('at least one number');
+  if (!/[^A-Za-z0-9]/.test(password)) missing.push('at least one special character');
+  return missing;
+}
+
 export function registerAuthRoutes(
   app: FastifyInstance,
   deps: { store: DispatchStore; config: AppConfig },
@@ -32,14 +41,36 @@ export function registerAuthRoutes(
       });
     }
 
-    const existing = await store.findUserByPhone(parsed.data.phone);
-    if (existing) {
+    const missingPw = getMissingPasswordRequirements(parsed.data.password);
+    if (missingPw.length > 0) {
+      return reply.status(400).send({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: `Password must include ${missingPw.join(', ')}`,
+        },
+      });
+    }
+
+    const existingPhone = await store.findUserByPhone(parsed.data.phone);
+    if (existingPhone) {
       return reply.status(409).send({
         error: {
           code: 'VALIDATION_ERROR',
-          message: 'Phone number already registered',
+          message: 'This phone number is already registered. Please sign in instead.',
         },
       });
+    }
+
+    if (parsed.data.email) {
+      const existingEmail = await store.findUserByEmail(parsed.data.email);
+      if (existingEmail) {
+        return reply.status(409).send({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'This email address is already registered. Please sign in instead.',
+          },
+        });
+      }
     }
 
     const passwordHash = await hashPassword(parsed.data.password);

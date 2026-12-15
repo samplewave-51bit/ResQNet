@@ -9,7 +9,7 @@ import { buildApp, type AppContext } from '../src/app.js';
 
 let ctx: AppContext;
 
-async function login(phone: string, password = 'Password123!') {
+async function login(phone: string, password: string) {
   const res = await ctx.app.inject({
     method: 'POST',
     url: '/api/v1/auth/login',
@@ -28,7 +28,7 @@ async function registerAmbulance(idx: number) {
       role: 'AMBULANCE',
       name: `Race Ambulance ${idx}`,
       phone,
-      password: 'Password123!',
+      password: 'RaceUnit@2026!',
       consentLocationShare: true,
       responderProfile: {
         responderType: 'AMBULANCE',
@@ -70,7 +70,7 @@ describe('road-safety-api End-to-End & Concurrency', () => {
     expect(created.alertedAmbulanceCount).toBeGreaterThanOrEqual(1);
 
     // Unassigned ambulance must NOT see bystander phone or exact location
-    const amb3 = await login('+919900000103');
+    const amb3 = await login('+919900000103', 'Amb3@Rescue26');
     const unassignedView = await ctx.app.inject({
       method: 'GET',
       url: `/api/v1/incidents/${created.incidentId}`,
@@ -147,8 +147,8 @@ describe('road-safety-api End-to-End & Concurrency', () => {
   });
 
   it('syncs responder operational status through incident progression and flags understaffed grids', async () => {
-    const admin = await login('+919900000001');
-    const amb1 = await login('+919900000101');
+    const admin = await login('+919900000001', 'OpsAdmin#2026!');
+    const amb1 = await login('+919900000101', 'Amb1@Rescue26');
 
     // Before dispatch, Silk Board has 2 AVAILABLE ambulances
     const beforeCov = await ctx.app.inject({
@@ -208,7 +208,7 @@ describe('road-safety-api End-to-End & Concurrency', () => {
   });
 
   it('handles presigned media upload & confirm and rejects non-admin grid coverage access', async () => {
-    const amb1 = await login('+919900000101');
+    const amb1 = await login('+919900000101', 'Amb1@Rescue26');
     const nonAdminCov = await ctx.app.inject({
       method: 'GET',
       url: '/api/v1/grids/coverage',
@@ -319,7 +319,7 @@ describe('road-safety-api End-to-End & Concurrency', () => {
     expect(fixRes.json().licenseReviewStatus).toBe('VERIFIED');
 
     // Ambulance history endpoint
-    const amb1 = await login('+919900000101');
+    const amb1 = await login('+919900000101', 'Amb1@Rescue26');
     const histRes = await ctx.app.inject({
       method: 'GET',
       url: '/api/v1/responders/me/history',
@@ -327,5 +327,48 @@ describe('road-safety-api End-to-End & Concurrency', () => {
     });
     expect(histRes.statusCode).toBe(200);
     expect(histRes.json().totalAssigned).toBeGreaterThanOrEqual(1);
+  });
+
+  it('enforces strong password rules and blocks duplicate phone/email registration', async () => {
+    const weakRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      payload: {
+        role: 'BYSTANDER',
+        name: 'Test User',
+        phone: '+919777766666',
+        password: 'password123', // missing special char
+        consentLocationShare: true,
+      },
+    });
+    expect(weakRes.statusCode).toBe(400);
+    expect(weakRes.json().error.message).toContain('special character');
+
+    const dupPhoneRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      payload: {
+        role: 'BYSTANDER',
+        name: 'Duplicate Phone',
+        phone: '+919900000301',
+        password: 'ValidUser@2026!',
+        consentLocationShare: true,
+      },
+    });
+    expect(dupPhoneRes.statusCode).toBe(409);
+
+    const dupEmailRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      payload: {
+        role: 'BYSTANDER',
+        name: 'Duplicate Email',
+        phone: '+919777755555',
+        email: 'citizen@roadsafety.local',
+        password: 'ValidUser@2026!',
+        consentLocationShare: true,
+      },
+    });
+    expect(dupEmailRes.statusCode).toBe(409);
   });
 });
