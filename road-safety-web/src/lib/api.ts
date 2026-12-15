@@ -138,7 +138,13 @@ export const api = {
     });
   },
 
-  googleAuth(payload: { email: string; name: string; googleSub?: string }) {
+  googleAuth(payload: {
+    email: string;
+    name: string;
+    username?: string;
+    password?: string;
+    googleSub?: string;
+  }) {
     return requestJson<SessionAuthResponse>('/api/v1/auth/google', {
       method: 'POST',
       body: JSON.stringify(payload),

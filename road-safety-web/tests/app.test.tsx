@@ -207,4 +207,42 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(/Password is missing/i);
     });
   });
+
+  it('walks through Google account chooser, consent permissions, and derived username', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/api/v1/auth/google')) {
+        return new Response(
+          JSON.stringify({
+            accessToken: 'google-jwt',
+            refreshToken: 'google-refresh',
+            user: {
+              id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+              username: 'priya.nair',
+              role: 'BYSTANDER',
+              name: 'Priya Nair',
+              phone: '+919012345678',
+              email: 'priya.nair@gmail.com',
+              isVerified: true,
+              needsRoleSelection: true,
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderWithRoute('/login');
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/i }));
+    fireEvent.click(screen.getByText('priya.nair@gmail.com'));
+
+    expect(screen.getByText(/ResQNet wants to access your Google Account/i)).toBeInTheDocument();
+    expect(screen.getByText('priya.nair')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Allow & Continue/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/What would you like to register as\?/i)).toBeInTheDocument();
+    });
+  });
 });
