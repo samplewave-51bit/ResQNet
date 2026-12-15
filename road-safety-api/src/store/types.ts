@@ -1,0 +1,221 @@
+import type {
+  AllocatableResponder,
+  AssignmentRole,
+  AssignmentStatus,
+  Coordinates,
+  GridZoneConfig,
+  IncidentMedia,
+  IncidentStatus,
+  MediaType,
+  OperationalStatus,
+  OptionalIncidentDetails,
+  ResponderType,
+  SeverityEstimate,
+  UploadStatus,
+  UserRole,
+  VerificationStatus,
+} from '@samplewave-51bit/dispatch-core';
+
+export interface StoredUser {
+  id: string;
+  role: UserRole;
+  name: string;
+  phone: string;
+  email: string | null;
+  passwordHash: string;
+  isVerified: boolean;
+  consentLocationShare: boolean;
+  createdAt: Date;
+}
+
+export interface StoredResponderProfile {
+  userId: string;
+  responderType: ResponderType;
+  vehicleNumber: string | null;
+  licenseOrCertId: string;
+  verificationStatus: VerificationStatus;
+  operationalStatus: OperationalStatus;
+  currentLocation: Coordinates | null;
+  currentGridId: string | null;
+  lastSeenAt: Date;
+}
+
+export interface StoredIncident {
+  id: string;
+  bystanderUserId: string | null;
+  bystanderSessionHash: string | null;
+  bystanderPhoneTemp: string | null;
+  location: Coordinates;
+  gridId: string;
+  status: IncidentStatus;
+  severityEstimate: SeverityEstimate;
+  optionalDetails: OptionalIncidentDetails | null;
+  assignedAmbulanceId: string | null;
+  version: number;
+  reportedAt: Date;
+  dispatchedAt: Date | null;
+  arrivedAt: Date | null;
+  resolvedAt: Date | null;
+}
+
+export interface StoredAssignment {
+  id: string;
+  incidentId: string;
+  responderId: string;
+  assignmentRole: AssignmentRole;
+  status: AssignmentStatus;
+  acceptedAt: Date;
+}
+
+export interface StoredMedia {
+  id: string;
+  incidentId: string;
+  storageKey: string;
+  mediaType: MediaType;
+  mimeType: string;
+  sizeBytes: number;
+  uploadStatus: UploadStatus;
+  createdAt: Date;
+}
+
+export interface AuditLogInput {
+  actorId: string | null;
+  actorRole: UserRole | 'GUEST' | 'SYSTEM';
+  action: string;
+  targetType: string;
+  targetId: string;
+  metadata?: Record<string, unknown>;
+  ipAddress?: string;
+}
+
+export interface DispatchStore {
+  createUser(input: {
+    role: UserRole;
+    name: string;
+    phone: string;
+    email?: string;
+    passwordHash: string;
+    responderType?: ResponderType;
+    vehicleNumber?: string;
+    licenseOrCertId?: string;
+    verificationStatus?: VerificationStatus;
+  }): Promise<{ user: StoredUser; responder: StoredResponderProfile | null }>;
+
+  findUserByPhone(phone: string): Promise<{
+    user: StoredUser;
+    responder: StoredResponderProfile | null;
+  } | null>;
+
+  findUserById(id: string): Promise<{
+    user: StoredUser;
+    responder: StoredResponderProfile | null;
+  } | null>;
+
+  listAllocatableResponders(): Promise<AllocatableResponder[]>;
+  listAllResponders(): Promise<
+    Array<{ user: StoredUser; responder: StoredResponderProfile }>
+  >;
+
+  updateResponderLocation(params: {
+    userId: string;
+    location: Coordinates;
+    gridId: string;
+    now: Date;
+  }): Promise<{
+    responder: StoredResponderProfile;
+    activeIncidentId: string | null;
+  } | null>;
+
+  updateResponderStatus(params: {
+    userId: string;
+    operationalStatus: OperationalStatus;
+  }): Promise<StoredResponderProfile | null>;
+
+  hasActiveAssignment(responderId: string): Promise<boolean>;
+
+  markStaleRespondersOffline(
+    now: Date,
+    thresholdMs: number,
+  ): Promise<string[]>;
+
+  createIncident(input: {
+    bystanderUserId: string | null;
+    bystanderPhoneTemp: string | null;
+    location: Coordinates;
+    gridId: string;
+    severityEstimate: SeverityEstimate;
+    optionalDetails: OptionalIncidentDetails | null;
+    now: Date;
+  }): Promise<StoredIncident>;
+
+  patchIncident(params: {
+    incidentId: string;
+    severityEstimate?: SeverityEstimate;
+    optionalDetails?: OptionalIncidentDetails;
+    bystanderPhoneTemp?: string;
+  }): Promise<StoredIncident | null>;
+
+  getIncidentWithDetails(incidentId: string): Promise<{
+    incident: StoredIncident;
+    assignments: Array<{
+      assignment: StoredAssignment;
+      user: StoredUser;
+      responder: StoredResponderProfile;
+    }>;
+    media: StoredMedia[];
+  } | null>;
+
+  acceptIncidentAtomic(params: {
+    incidentId: string;
+    responderId: string;
+    maxProfessionalsPerIncident: number;
+    now: Date;
+  }): Promise<
+    | {
+        ok: true;
+        incident: StoredIncident;
+        assignment: StoredAssignment;
+        responder: StoredResponderProfile;
+      }
+    | { ok: false; code: 'NOT_FOUND' | 'FORBIDDEN' | 'CONFLICT' | 'INVALID_STATE'; message: string }
+  >;
+
+  transitionIncidentStatus(params: {
+    incidentId: string;
+    nextStatus: IncidentStatus;
+    expectedVersion?: number;
+    now: Date;
+  }): Promise<
+    | {
+        ok: true;
+        incident: StoredIncident;
+        updatedResponderIds: string[];
+      }
+    | {
+        ok: false;
+        code: 'NOT_FOUND' | 'STALE_VERSION' | 'INVALID_STATE_TRANSITION';
+        message: string;
+      }
+  >;
+
+  createMediaRecord(input: {
+    incidentId: string;
+    storageKey: string;
+    mediaType: MediaType;
+    mimeType: string;
+    sizeBytes: number;
+  }): Promise<StoredMedia>;
+
+  confirmMediaUpload(params: {
+    incidentId: string;
+    mediaId: string;
+    uploadStatus: 'UPLOADED' | 'FAILED';
+  }): Promise<StoredMedia | null>;
+
+  listGridZones(): Promise<GridZoneConfig[]>;
+
+  appendAuditLog(entry: AuditLogInput): Promise<void>;
+  listAuditLogs(): Promise<Array<AuditLogInput & { id: string; createdAt: Date }>>;
+}
+
+export type MediaDto = IncidentMedia;
