@@ -51,6 +51,28 @@ export function registerAuthRoutes(
       });
     }
 
+    const body = request.body as { username?: string } | undefined;
+    const username = body?.username?.trim().toLowerCase();
+    if (!username || !/^[a-z0-9_.-]{3,32}$/.test(username)) {
+      return reply.status(400).send({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message:
+            'Username must be 3-32 characters (letters, numbers, ., _, or -)',
+        },
+      });
+    }
+
+    const existingUsername = await store.findUserByUsername(username);
+    if (existingUsername) {
+      return reply.status(409).send({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'This username is already taken. Please choose another one.',
+        },
+      });
+    }
+
     const existingPhone = await store.findUserByPhone(parsed.data.phone);
     if (existingPhone) {
       return reply.status(409).send({
@@ -75,6 +97,7 @@ export function registerAuthRoutes(
 
     const passwordHash = await hashPassword(parsed.data.password);
     const { user } = await store.createUser({
+      username,
       role: parsed.data.role,
       name: parsed.data.name,
       phone: parsed.data.phone,
@@ -103,6 +126,7 @@ export function registerAuthRoutes(
       ...tokens,
       user: {
         id: user.id,
+        username: user.username,
         role: user.role,
         name: user.name,
         phone: user.phone,
@@ -162,6 +186,7 @@ export function registerAuthRoutes(
       ...tokens,
       user: {
         id: found.user.id,
+        username: found.user.username,
         role: found.user.role,
         name: found.user.name,
         phone: found.user.phone,
@@ -243,6 +268,7 @@ export function registerAuthRoutes(
     }
 
     const found =
+      (await store.findUserByUsername(parsed.data.phoneOrEmail)) ??
       (await store.findUserByPhone(parsed.data.phoneOrEmail)) ??
       (await store.findUserByEmail(parsed.data.phoneOrEmail));
     if (!found) {
@@ -275,6 +301,7 @@ export function registerAuthRoutes(
       ...tokens,
       user: {
         id: found.user.id,
+        username: found.user.username,
         role: found.user.role,
         name: found.user.name,
         phone: found.user.phone,

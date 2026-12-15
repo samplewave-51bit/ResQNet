@@ -30,6 +30,7 @@ export type LicenseReviewStatus =
 
 export interface StoredUser {
   id: string;
+  username: string;
   role: UserRole;
   name: string;
   phone: string;
@@ -108,6 +109,7 @@ export interface AuditLogInput {
 
 export interface DispatchStore {
   createUser(input: {
+    username?: string;
     role: UserRole;
     name: string;
     phone: string;
@@ -123,6 +125,11 @@ export interface DispatchStore {
     licenseReviewStatus?: LicenseReviewStatus;
     verificationStatus?: VerificationStatus;
   }): Promise<{ user: StoredUser; responder: StoredResponderProfile | null }>;
+
+  findUserByUsername(username: string): Promise<{
+    user: StoredUser;
+    responder: StoredResponderProfile | null;
+  } | null>;
 
   findUserByPhone(phone: string): Promise<{
     user: StoredUser;

@@ -34,6 +34,7 @@ import type {
 
 export class MemoryDispatchStore implements DispatchStore {
   private readonly users = new Map<string, StoredUser>();
+  private readonly usersByUsername = new Map<string, string>();
   private readonly usersByPhone = new Map<string, string>();
   private readonly usersByEmail = new Map<string, string>();
   private readonly usersByGoogleSub = new Map<string, string>();
@@ -57,6 +58,7 @@ export class MemoryDispatchStore implements DispatchStore {
     const adminId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
     this.users.set(adminId, {
       id: adminId,
+      username: 'admin',
       role: 'ADMIN',
       name: 'Bengaluru Ops Control',
       phone: '+919900000001',
@@ -67,12 +69,14 @@ export class MemoryDispatchStore implements DispatchStore {
       consentLocationShare: true,
       createdAt: now,
     });
+    this.usersByUsername.set('admin', adminId);
     this.usersByPhone.set('+919900000001', adminId);
     this.usersByEmail.set('ops@roadsafety.local', adminId);
 
     const citizenId = 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1';
     this.users.set(citizenId, {
       id: citizenId,
+      username: 'citizen',
       role: 'BYSTANDER',
       name: 'Aarav Sharma (Citizen)',
       phone: '+919900000301',
@@ -83,6 +87,7 @@ export class MemoryDispatchStore implements DispatchStore {
       consentLocationShare: true,
       createdAt: now,
     });
+    this.usersByUsername.set('citizen', citizenId);
     this.usersByPhone.set('+919900000301', citizenId);
     this.usersByEmail.set('citizen@roadsafety.local', citizenId);
 
@@ -92,6 +97,7 @@ export class MemoryDispatchStore implements DispatchStore {
 
     const demoResponders: Array<{
       id: string;
+      username: string;
       role: 'AMBULANCE' | 'PROFESSIONAL';
       name: string;
       phone: string;
@@ -102,6 +108,7 @@ export class MemoryDispatchStore implements DispatchStore {
     }> = [
       {
         id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+        username: 'ambulance1',
         role: 'AMBULANCE',
         name: 'KA-01-EM-1081 (Silk Board)',
         phone: '+919900000101',
@@ -112,6 +119,7 @@ export class MemoryDispatchStore implements DispatchStore {
       },
       {
         id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
+        username: 'ambulance2',
         role: 'AMBULANCE',
         name: 'KA-01-EM-1082 (Silk Board)',
         phone: '+919900000102',
@@ -125,6 +133,7 @@ export class MemoryDispatchStore implements DispatchStore {
       },
       {
         id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3',
+        username: 'ambulance3',
         role: 'AMBULANCE',
         name: 'KA-04-EM-1083 (Hebbal)',
         phone: '+919900000103',
@@ -135,6 +144,7 @@ export class MemoryDispatchStore implements DispatchStore {
       },
       {
         id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+        username: 'doctor',
         role: 'PROFESSIONAL',
         name: 'Dr. Ananya Rao (Trauma)',
         phone: '+919900000201',
@@ -148,6 +158,7 @@ export class MemoryDispatchStore implements DispatchStore {
     for (const r of demoResponders) {
       this.users.set(r.id, {
         id: r.id,
+        username: r.username,
         role: r.role,
         name: r.name,
         phone: r.phone,
@@ -158,6 +169,7 @@ export class MemoryDispatchStore implements DispatchStore {
         consentLocationShare: true,
         createdAt: now,
       });
+      this.usersByUsername.set(r.username, r.id);
       this.usersByPhone.set(r.phone, r.id);
       this.responders.set(r.id, {
         userId: r.id,
@@ -196,6 +208,7 @@ export class MemoryDispatchStore implements DispatchStore {
   }
 
   async createUser(input: {
+    username?: string;
     role: UserRole;
     name: string;
     phone: string;
@@ -213,8 +226,12 @@ export class MemoryDispatchStore implements DispatchStore {
   }): Promise<{ user: StoredUser; responder: StoredResponderProfile | null }> {
     const id = crypto.randomUUID();
     const now = new Date();
+    const baseUsername =
+      input.username?.trim().toLowerCase() ??
+      (input.email ? input.email.split('@')[0]!.toLowerCase() : `user_${id.slice(0, 6)}`);
     const user: StoredUser = {
       id,
+      username: baseUsername,
       role: input.role,
       name: input.name,
       phone: input.phone,
@@ -227,6 +244,7 @@ export class MemoryDispatchStore implements DispatchStore {
       createdAt: now,
     };
     this.users.set(id, user);
+    this.usersByUsername.set(baseUsername, id);
     this.usersByPhone.set(input.phone, id);
     if (input.email) this.usersByEmail.set(input.email.toLowerCase(), id);
     if (input.googleSub) this.usersByGoogleSub.set(input.googleSub, id);
@@ -254,6 +272,12 @@ export class MemoryDispatchStore implements DispatchStore {
     }
 
     return { user, responder };
+  }
+
+  async findUserByUsername(username: string) {
+    const id = this.usersByUsername.get(username.trim().toLowerCase());
+    if (!id) return null;
+    return this.findUserById(id);
   }
 
   async findUserByPhone(phone: string) {

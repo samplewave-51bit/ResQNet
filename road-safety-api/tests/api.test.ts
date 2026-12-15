@@ -25,6 +25,7 @@ async function registerAmbulance(idx: number) {
     method: 'POST',
     url: '/api/v1/auth/register',
     payload: {
+      username: `race_amb_${idx}`,
       role: 'AMBULANCE',
       name: `Race Ambulance ${idx}`,
       phone,
@@ -334,6 +335,7 @@ describe('road-safety-api End-to-End & Concurrency', () => {
       method: 'POST',
       url: '/api/v1/auth/register',
       payload: {
+        username: 'testuser_weak',
         role: 'BYSTANDER',
         name: 'Test User',
         phone: '+919777766666',
@@ -344,10 +346,25 @@ describe('road-safety-api End-to-End & Concurrency', () => {
     expect(weakRes.statusCode).toBe(400);
     expect(weakRes.json().error.message).toContain('special character');
 
+    const dupUsernameRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      payload: {
+        username: 'citizen',
+        role: 'BYSTANDER',
+        name: 'Duplicate Username',
+        phone: '+919777744444',
+        password: 'ValidUser@2026!',
+        consentLocationShare: true,
+      },
+    });
+    expect(dupUsernameRes.statusCode).toBe(409);
+
     const dupPhoneRes = await ctx.app.inject({
       method: 'POST',
       url: '/api/v1/auth/register',
       payload: {
+        username: 'unique_user_phone_dup',
         role: 'BYSTANDER',
         name: 'Duplicate Phone',
         phone: '+919900000301',
@@ -361,6 +378,7 @@ describe('road-safety-api End-to-End & Concurrency', () => {
       method: 'POST',
       url: '/api/v1/auth/register',
       payload: {
+        username: 'unique_user_email_dup',
         role: 'BYSTANDER',
         name: 'Duplicate Email',
         phone: '+919777755555',
@@ -370,5 +388,9 @@ describe('road-safety-api End-to-End & Concurrency', () => {
       },
     });
     expect(dupEmailRes.statusCode).toBe(409);
+
+    // Login by username works
+    const usernameLogin = await login('doctor', 'Doctor@Care26!');
+    expect(usernameLogin.user.role).toBe('PROFESSIONAL');
   });
 });

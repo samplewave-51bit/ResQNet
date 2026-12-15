@@ -32,6 +32,7 @@ export class PgDispatchStore implements DispatchStore {
   constructor(private readonly pool: Pool) {}
 
   async createUser(input: {
+    username?: string;
     role: UserRole;
     name: string;
     phone: string;
@@ -61,6 +62,7 @@ export class PgDispatchStore implements DispatchStore {
       const u = userRes.rows[0];
       const user: StoredUser = {
         id: u.id,
+        username: input.username ?? u.phone,
         role: u.role,
         name: u.name,
         phone: u.phone,
@@ -107,6 +109,10 @@ export class PgDispatchStore implements DispatchStore {
     } finally {
       client.release();
     }
+  }
+
+  async findUserByUsername(username: string) {
+    return this.findUserByEmail(username);
   }
 
   async findUserByPhone(phone: string) {
@@ -243,6 +249,7 @@ export class PgDispatchStore implements DispatchStore {
     const u = uRes.rows[0];
     const user: StoredUser = {
       id: u.id,
+      username: u.email ?? u.phone,
       role: u.role,
       name: u.name,
       phone: u.phone,
@@ -313,6 +320,7 @@ export class PgDispatchStore implements DispatchStore {
     return res.rows.map((row) => ({
       user: {
         id: row.id,
+        username: row.email ?? row.phone,
         role: row.role,
         name: row.name,
         phone: row.phone,
@@ -580,6 +588,7 @@ export class PgDispatchStore implements DispatchStore {
       } satisfies StoredAssignment,
       user: {
         id: r.responder_id,
+        username: r.email ?? r.phone,
         role: r.role,
         name: r.name,
         phone: r.phone,
