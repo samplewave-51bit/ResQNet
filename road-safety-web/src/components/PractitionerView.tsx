@@ -1,0 +1,493 @@
+import { useCallback, useEffect, useState } from 'react';
+import type {
+  AcceptIncidentResponse,
+  IncidentDetailResponse,
+  IncidentStatus,
+  WsServerEvent,
+} from '@samplewave-51bit/dispatch-core';
+import {
+  AlertOctagon,
+  BellRing,
+  Check,
+  Clock,
+  FileCheck2,
+  Navigation,
+  Phone,
+  Stethoscope,
+  Upload,
+  XCircle,
+} from 'lucide-react';
+import {
+  api,
+  type ExtendedResponderProfile,
+  type MedicalSpecialty,
+} from '../lib/api';
+import { useAuth } from '../lib/auth-context';
+import { DispatchWsClient } from '../lib/ws';
+import { MapView } from './MapView';
+
+type IncidentAlertEvent = Extract<WsServerEvent, { type: 'incident.alert' }>;
+type SubTab = 'cases' | 'active' | 'license';
+
+const SPECIALTY_LABELS: Record<MedicalSpecialty, string> = {
+  PRIMARY_DOCTOR: 'Primary Doctor',
+  PHYSICIAN: 'Physician',
+  NURSE: 'Nurse',
+  SURGEON: 'Surgeon',
+};
+
+export function PractitionerView() {
+  const { token } = useAuth();
+  const [subTab, setSubTab] = useState<SubTab>('cases');
+  const [profile, setProfile] = useState<ExtendedResponderProfile | null>(null);
+  const [alerts, setAlerts] = useState<IncidentAlertEvent[]>([]);
+  const [ignoredIds, setIgnoredIds] = useState<Set<string>>(new Set());
+  const [activeClaim, setActiveClaim] = useState<AcceptIncidentResponse | null>(null);
+  const [activeDetail, setActiveDetail] = useState<IncidentDetailResponse | null>(null);
+
+  const [specialty, setSpecialty] = useState<MedicalSpecialty>('PRIMARY_DOCTOR');
+  const [licenseId, setLicenseId] = useState('');
+  const [licenseDocName, setLicenseDocName] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const refreshData = useCallback(async () => {
+    if (!token) return;
+    try {
+      const [me, openAlerts] = await Promise.all([
+        api.getMyResponderProfile(token),
+        api.getMyAlerts(token),
+      ]);
+      setProfile(me);
+      setAlerts(openAlerts.alerts);
+      if (me.medicalSpecialty) setSpecialty(me.medicalSpecialty);
+      if (me.licenseOrCertId) setLicenseId(me.licenseOrCertId);
+      if (me.licenseDocumentName) setLicenseDocName(me.licenseDocumentName);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load profile');
+    }
+  }, [token]);
+
+  useEffect(() => {
+    void refreshData();
+  }, [refreshData]);
+
+  useEffect(() => {
+    if (!token || !activeClaim) return;
+    void api
+      .getIncident(activeClaim.incidentId, { bearer: token })
+      .then(setActiveDetail)
+      .catch(() => {});
+  }, [token, activeClaim]);
+
+  useEffect(() => {
+    if (!token) return;
+    const ws = new DispatchWsClient(
+      token,
+      (event) => {
+        if (event.type === 'incident.alert') {
+          setAlerts((prev) =>
+            prev.some((a) => a.incidentId === event.incidentId)
+              ? prev
+              : [event, ...prev],
+          );
+        } else if (
+          event.type === 'incident.updated' &&
+          activeClaim?.incidentId === event.incidentId
+        ) {
+          void api
+            .getIncident(event.incidentId, { bearer: token })
+            .then(setActiveDetail)
+            .catch(() => {});
+        }
+      },
+      (client) => {
+        client.send({ type: 'subscribe.responder' });
+        if (activeClaim) {
+          client.send({
+            type: 'subscribe.incident',
+            incidentId: activeClaim.incidentId,
+          });
+        }
+      },
+    );
+    ws.connect();
+    return () => ws.close();
+  }, [token, activeClaim]);
+
+  const handleAccept = async (incidentId: string) => {
+    if (!token) return;
+    setError(null);
+    setNotice(null);
+    try {
+      const claim = await api.acceptIncident(incidentId, token);
+      setActiveClaim(claim);
+      setAlerts((prev) => prev.filter((a) => a.incidentId !== incidentId));
+      setSubTab('active');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not accept case');
+    }
+  };
+
+  const handleIgnore = (incidentId: string) => {
+    setIgnoredIds((prev) => new Set([...prev, incidentId]));
+    setNotice('Case ignored.');
+  };
+
+  const handleProgress = async (nextStatus: IncidentStatus) => {
+    if (!token || !activeClaim) return;
+    setError(null);
+    try {
+      const res = await api.updateIncidentStatus(
+        activeClaim.incidentId,
+        nextStatus,
+        token,
+      );
+      setActiveClaim((prev) =>
+        prev ? { ...prev, incidentStatus: res.status } : prev,
+      );
+      if (res.status === 'RESOLVED') {
+        setActiveClaim(null);
+        setActiveDetail(null);
+        setSubTab('cases');
+        setNotice('Case marked resolved.');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update status');
+    }
+  };
+
+  const handleUpdateLicense = async () => {
+    if (!token) return;
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await api.updatePractitionerLicense(token, {
+        medicalSpecialty: specialty,
+        licenseOrCertId: licenseId.trim(),
+        licenseDocumentName: licenseDocName || 'medical-license.pdf',
+      });
+      await refreshData();
+      if (res.licenseReviewStatus === 'VERIFIED') {
+        setNotice('License verified! You are cleared for live emergency alerts.');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'License update failed');
+    }
+  };
+
+  const visibleAlerts = alerts.filter((a) => !ignoredIds.has(a.incidentId));
+
+  return (
+    <div className="space-y-6">
+      {/* Continuum Header */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <Stethoscope className="h-6 w-6" />
+          </div>
+          <div>
+            <h1 className="text-lg font-extrabold text-slate-900">
+              {profile?.name ?? 'Medical Practitioner Continuum'}
+            </h1>
+            <p className="text-xs text-slate-500">
+              Role:{' '}
+              <strong>
+                {profile?.medicalSpecialty
+                  ? SPECIALTY_LABELS[profile.medicalSpecialty]
+                  : 'Select Specialty'}
+              </strong>{' '}
+              • License: {profile?.licenseOrCertId ?? 'Pending'}
+            </p>
+          </div>
+        </div>
+        <span
+          className={`rounded-full border px-3.5 py-1 text-xs font-bold ${
+            profile?.licenseReviewStatus === 'REJECTED'
+              ? 'bg-rose-50 text-rose-700 border-rose-200'
+              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          }`}
+        >
+          License: {profile?.licenseReviewStatus ?? 'VERIFIED'}
+        </span>
+      </div>
+
+      {/* License Rejection / Role Change Alert */}
+      {profile?.licenseReviewStatus === 'REJECTED' && (
+        <div
+          role="alert"
+          className="rounded-2xl border-2 border-rose-300 bg-rose-50 p-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <AlertOctagon className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-bold text-rose-900">
+                License Verification Failed — Role Update Required
+              </p>
+              <p className="text-xs text-rose-700 mt-0.5">
+                {profile.licenseRejectionReason ??
+                  'Your uploaded license did not match your selected medical role. Please change your role or upload a valid license.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSubTab('license')}
+            className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500"
+          >
+            Update Role &amp; License
+          </button>
+        </div>
+      )}
+
+      {/* Continuum Sub-tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+        {(
+          [
+            ['cases', `Nearby Cases (${visibleAlerts.length})`, BellRing],
+            ['active', 'Active Response', Stethoscope],
+            ['license', 'Role & License Verification', FileCheck2],
+          ] as const
+        ).map(([id, label, Icon]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSubTab(id)}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
+              subTab === id
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <Icon className="h-4 w-4" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {notice && (
+        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+          {error}
+        </div>
+      )}
+
+      {/* Tab 1: Nearby Cases */}
+      {subTab === 'cases' && (
+        <div className="space-y-4">
+          {visibleAlerts.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+              No nearby accident alerts right now. New incidents reported by bystanders appear here immediately.
+            </div>
+          ) : (
+            visibleAlerts.map((a) => (
+              <div
+                key={a.incidentId}
+                className="rounded-2xl border border-emerald-300 bg-white p-5 shadow-sm space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-extrabold text-emerald-800">
+                    <BellRing className="h-5 w-5 text-emerald-600" />
+                    NEARBY ACCIDENT CASE • {a.severityEstimate}
+                  </div>
+                  <span className="text-xs font-semibold text-slate-500">
+                    Grid {a.gridId}
+                  </span>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 text-xs">
+                  <div className="rounded-xl bg-slate-50 p-3 border border-slate-200">
+                    <span className="text-slate-500 flex items-center gap-1">
+                      <Navigation className="h-3.5 w-3.5 text-emerald-600" /> Distance
+                    </span>
+                    <p className="mt-1 text-sm font-bold text-slate-900">
+                      {a.distanceMeters} m
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 p-3 border border-slate-200">
+                    <span className="text-slate-500 flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-sky-600" /> Estimated Arrival
+                    </span>
+                    <p className="mt-1 text-sm font-bold text-slate-900">
+                      ~{Math.max(1, Math.round(a.estimatedEtaSeconds / 60))} min
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    disabled={profile?.licenseReviewStatus === 'REJECTED'}
+                    onClick={() => void handleAccept(a.incidentId)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+                  >
+                    <Check className="h-4 w-4" />
+                    Accept &amp; Respond
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleIgnore(a.incidentId)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <XCircle className="h-4 w-4" />
+                    Ignore
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Tab 2: Active Response */}
+      {subTab === 'active' && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+          {!activeClaim ? (
+            <p className="text-sm text-slate-500">
+              You have no active case. Accept a nearby case from the Nearby Cases tab.
+            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-extrabold text-slate-900">
+                    Active Medical Response — {activeClaim.incidentId.slice(0, 8)}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Status: <strong>{activeClaim.incidentStatus}</strong>
+                  </p>
+                </div>
+                {activeClaim.bystanderPhone && (
+                  <a
+                    href={`tel:${activeClaim.bystanderPhone}`}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                    Call Bystander ({activeClaim.bystanderPhone})
+                  </a>
+                )}
+              </div>
+
+              <MapView
+                incidentLocation={activeClaim.incidentLocation}
+                responderLocation={profile?.currentLocation}
+                heightClassName="h-60"
+              />
+
+              {activeDetail?.optionalDetails && (
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-700 space-y-1">
+                  <p className="font-bold text-slate-900">Complete Bystander Input:</p>
+                  <p>
+                    Trapped: {activeDetail.optionalDetails.victimsTrapped ? 'Yes' : 'No'} •
+                    Unconscious: {activeDetail.optionalDetails.victimsUnconscious ? 'Yes' : 'No'} •
+                    Fire/Leak: {activeDetail.optionalDetails.fireOrFuelLeak ? 'Yes' : 'No'}
+                  </p>
+                  {activeDetail.optionalDetails.landmarkDescription && (
+                    <p>Notes: {activeDetail.optionalDetails.landmarkDescription}</p>
+                  )}
+                </div>
+              )}
+
+              {activeDetail && activeDetail.media.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {activeDetail.media.map((m) =>
+                    m.signedReadUrl ? (
+                      <a
+                        key={m.id}
+                        href={m.signedReadUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:underline"
+                      >
+                        Open {m.mediaType} ({m.mimeType})
+                      </a>
+                    ) : null,
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                {(
+                  [
+                    ['EN_ROUTE', 'En Route'],
+                    ['ARRIVED_ON_SCENE', 'Arrived On Scene'],
+                    ['RESOLVED', 'Complete & Resolve'],
+                  ] as const
+                ).map(([st, label]) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => void handleProgress(st)}
+                    className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Tab 3: License & Role */}
+      {subTab === 'license' && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4 max-w-xl">
+          <h2 className="text-base font-bold text-slate-900">
+            Medical Practitioner Role &amp; License Verification
+          </h2>
+          <p className="text-xs text-slate-500">
+            Select your exact clinical role and upload your license. (Tip: enter{' '}
+            <code>INVALID-123</code> as License ID to test mismatch rejection.)
+          </p>
+
+          <label className="block text-sm">
+            <span className="font-semibold text-slate-700">Clinical Role</span>
+            <select
+              value={specialty}
+              onChange={(e) => setSpecialty(e.target.value as MedicalSpecialty)}
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
+            >
+              <option value="PRIMARY_DOCTOR">Primary Doctor</option>
+              <option value="PHYSICIAN">Physician</option>
+              <option value="NURSE">Nurse</option>
+              <option value="SURGEON">Surgeon</option>
+            </select>
+          </label>
+
+          <label className="block text-sm">
+            <span className="font-semibold text-slate-700">Medical License / Reg. ID</span>
+            <input
+              type="text"
+              value={licenseId}
+              onChange={(e) => setLicenseId(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
+            />
+          </label>
+
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/40 px-4 py-3 text-xs font-semibold text-emerald-800">
+            <Upload className="h-4 w-4" />
+            {licenseDocName ? `Document: ${licenseDocName}` : 'Upload License Document (PDF/Image)'}
+            <input
+              type="file"
+              accept=".pdf,image/*"
+              className="hidden"
+              onChange={(e) => setLicenseDocName(e.target.files?.[0]?.name ?? '')}
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={() => void handleUpdateLicense()}
+            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-500"
+          >
+            Submit Role &amp; License
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

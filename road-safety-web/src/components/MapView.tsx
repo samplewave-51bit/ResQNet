@@ -113,7 +113,7 @@ export function MapView({
   return (
     <div
       ref={containerRef}
-      className={`w-full rounded-xl border border-slate-700 overflow-hidden ${heightClassName}`}
+      className={`w-full rounded-2xl border border-slate-200 bg-slate-100 shadow-xs overflow-hidden ${heightClassName}`}
       aria-label="Interactive emergency map"
     />
   );

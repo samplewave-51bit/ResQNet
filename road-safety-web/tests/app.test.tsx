@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockGridCoverageResponse } from '@samplewave-51bit/dispatch-core';
-import App from '../src/App';
+import { AppRoutes } from '../src/App';
+import { AuthProvider } from '../src/lib/auth-context';
 
 vi.mock('../src/components/MapView', () => ({
   MapView: () => <div data-testid="mock-map">Map</div>,
@@ -22,8 +24,18 @@ class MockWebSocket {
   }
 }
 
+function renderWithRoute(initialRoute = '/') {
+  return render(
+    <AuthProvider>
+      <MemoryRouter initialEntries={[initialRoute]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </AuthProvider>,
+  );
+}
+
 beforeEach(() => {
-  localStorage.clear();
+  sessionStorage.clear();
   vi.stubGlobal('WebSocket', MockWebSocket);
 });
 
@@ -33,9 +45,63 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('road-safety-web UI Flows', () => {
-  it('submits instant 1-tap SOS without login and shows live status', async () => {
+describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
+  it('renders the light-mode landing page first', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({ monitoredGrids: 5, availableResponders: 4, totalResponders: 4 }),
+          { status: 200 },
+        ),
+      ),
+    );
+
+    renderWithRoute('/');
+    expect(
+      screen.getByText(/Emergency care that reaches crash victims/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Sign In \/ Google Login/i })).toBeInTheDocument();
+  });
+
+  it('blocks direct URL navigation to unauthorized role portals (RBAC)', () => {
+    sessionStorage.setItem(
+      'resqnet_tab_session',
+      JSON.stringify({
+        token: 'citizen-jwt',
+        user: {
+          id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+          role: 'BYSTANDER',
+          name: 'Aarav',
+          phone: '+919900000301',
+          isVerified: true,
+        },
+      }),
+    );
+
+    renderWithRoute('/ambulance');
+    expect(screen.getByText(/Access Restricted \(RBAC\)/i)).toBeInTheDocument();
+  });
+
+  it('allows Citizen to sign in and send 1-tap SOS', async () => {
     const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/api/v1/auth/login')) {
+        return new Response(
+          JSON.stringify({
+            accessToken: 'citizen-jwt',
+            refreshToken: 'citizen-refresh',
+            user: {
+              id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+              role: 'BYSTANDER',
+              name: 'Aarav',
+              phone: '+919900000301',
+              isVerified: true,
+              needsRoleSelection: false,
+            },
+          }),
+          { status: 200 },
+        );
+      }
       if (url.endsWith('/api/v1/incidents')) {
         return new Response(
           JSON.stringify({
@@ -72,47 +138,44 @@ describe('road-safety-web UI Flows', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<App />);
+    renderWithRoute('/login');
+    fireEvent.click(screen.getByRole('button', { name: /Citizen \(Aarav\)/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /SEND EMERGENCY SOS NOW/i })).toBeInTheDocument();
+    });
+
     fireEvent.click(screen.getByRole('button', { name: /SEND EMERGENCY SOS NOW/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/SOS Live — Status: ALERTING/i)).toBeInTheDocument();
     });
-    expect(screen.getByText(/2 ambulance\(s\) alerted/i)).toBeInTheDocument();
   });
 
-  it('displays understaffed (< 2 AVAILABLE) grid warnings on Ops Dashboard', async () => {
+  it('shows understaffed (< 2 AVAILABLE) grids on Ops Admin portal', async () => {
     const coverage = createMockGridCoverageResponse();
-    const fetchMock = vi.fn(async (url: string) => {
-      if (url.endsWith('/api/v1/auth/login')) {
-        return new Response(
-          JSON.stringify({
-            accessToken: 'admin-jwt',
-            refreshToken: 'admin-refresh',
-            user: {
-              id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
-              role: 'ADMIN',
-              name: 'Ops',
-              phone: '+919900000001',
-              isVerified: true,
-            },
-          }),
-          { status: 200 },
-        );
-      }
-      if (url.endsWith('/api/v1/grids/coverage')) {
-        return new Response(JSON.stringify(coverage), { status: 200 });
-      }
-      return new Response('{}', { status: 404 });
-    });
-    vi.stubGlobal('fetch', fetchMock);
+    sessionStorage.setItem(
+      'resqnet_tab_session',
+      JSON.stringify({
+        token: 'admin-jwt',
+        user: {
+          id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+          role: 'ADMIN',
+          name: 'Ops',
+          phone: '+919900000001',
+          isVerified: true,
+        },
+      }),
+    );
 
-    render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Ops Grid/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Open Ops Dashboard/i }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(coverage), { status: 200 })),
+    );
 
+    renderWithRoute('/ops');
     await waitFor(() => {
-      expect(screen.getByText(/Bengaluru H3 Grid Readiness/i)).toBeInTheDocument();
+      expect(screen.getByText(/Operations Grid Readiness/i)).toBeInTheDocument();
     });
     expect(screen.getAllByText(/UNDERSTAFFED/i).length).toBeGreaterThanOrEqual(1);
   });

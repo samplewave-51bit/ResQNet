@@ -1,12 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BENGALURU_DEFAULT_CENTER,
   type Coordinates,
   type IncidentDetailResponse,
   type SeverityEstimate,
 } from '@samplewave-51bit/dispatch-core';
-import { AlertTriangle, CheckCircle2, MapPin, Phone, Upload } from 'lucide-react';
+import {
+  AlertTriangle,
+  Camera,
+  CheckCircle2,
+  FolderOpen,
+  HardDrive,
+  MapPin,
+  Phone,
+  X,
+} from 'lucide-react';
 import { api } from '../lib/api';
+import { useAuth } from '../lib/auth-context';
 import { DispatchWsClient } from '../lib/ws';
 import { MapView } from './MapView';
 
@@ -17,29 +27,35 @@ interface ActiveBystanderIncident {
   bystanderToken: string;
   gridId: string;
   alertedAmbulanceCount: number;
+  alertedProfessionalCount: number;
 }
 
 export function BystanderView() {
+  const { token, user } = useAuth();
   const [coords, setCoords] = useState<Coordinates>({
     latitude: 12.9176,
     longitude: 77.6238,
     accuracyMeters: 15,
   });
-  const [gpsStatus, setGpsStatus] = useState<string>('Using Silk Board default (or click map / Use GPS)');
-  const [phone, setPhone] = useState('+919876543210');
+  const [gpsStatus, setGpsStatus] = useState<string>(
+    'Default Silk Board pin (click map or tap Use Live GPS)',
+  );
+  const [phone, setPhone] = useState(user?.phone ?? '+919876543210');
   const [consentShare, setConsentShare] = useState(true);
   const [severity, setSeverity] = useState<SeverityEstimate>('HIGH');
   const [sendingSos, setSendingSos] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [activeIncident, setActiveIncident] = useState<ActiveBystanderIncident | null>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? (JSON.parse(saved) as ActiveBystanderIncident) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [activeIncident, setActiveIncident] = useState<ActiveBystanderIncident | null>(
+    () => {
+      try {
+        const saved = sessionStorage.getItem(STORAGE_KEY);
+        return saved ? (JSON.parse(saved) as ActiveBystanderIncident) : null;
+      } catch {
+        return null;
+      }
+    },
+  );
 
   const [detail, setDetail] = useState<IncidentDetailResponse | null>(null);
   const [responderLoc, setResponderLoc] = useState<Coordinates | null>(null);
@@ -53,13 +69,17 @@ export function BystanderView() {
   });
   const [chipsSaved, setChipsSaved] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  const [driveLink, setDriveLink] = useState('');
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const requestGps = () => {
     if (!navigator.geolocation) {
-      setGpsStatus('Browser GPS unavailable; tap map to set pin');
+      setGpsStatus('Browser GPS unavailable — tap map to set pin');
       return;
     }
-    setGpsStatus('Acquiring GPS...');
+    setGpsStatus('Acquiring live GPS...');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCoords({
@@ -67,10 +87,10 @@ export function BystanderView() {
           longitude: pos.coords.longitude,
           accuracyMeters: Math.round(pos.coords.accuracy),
         });
-        setGpsStatus(`GPS locked (±${Math.round(pos.coords.accuracy)}m)`);
+        setGpsStatus(`Live GPS locked (±${Math.round(pos.coords.accuracy)}m)`);
       },
       () => {
-        setGpsStatus('GPS denied/unavailable — tap map to drop pin');
+        setGpsStatus('GPS permission denied — tap map to drop pin');
       },
       { enableHighAccuracy: true, timeout: 4000 },
     );
@@ -92,14 +112,14 @@ export function BystanderView() {
           }
         }
       } catch {
-        // ignore transient errors
+        // ignore transient polling errors
       }
     };
 
     void loadDetail();
 
     const ws = new DispatchWsClient(
-      undefined,
+      token ?? undefined,
       (event) => {
         if (
           event.type === 'incident.updated' &&
@@ -126,27 +146,31 @@ export function BystanderView() {
       mounted = false;
       ws.close();
     };
-  }, [activeIncident]);
+  }, [activeIncident, token]);
 
   const handleSos = async () => {
     setError(null);
     setSendingSos(true);
     try {
-      const res = await api.createIncident({
-        location: coords,
-        reportedAtClient: new Date().toISOString(),
-        severityEstimate: severity,
-        bystanderPhoneTemp: phone.trim() || undefined,
-        consentContactShare: consentShare,
-      });
-      const payload = {
+      const res = await api.createIncident(
+        {
+          location: coords,
+          reportedAtClient: new Date().toISOString(),
+          severityEstimate: severity,
+          bystanderPhoneTemp: phone.trim() || undefined,
+          consentContactShare: consentShare,
+        },
+        token ?? undefined,
+      );
+      const payload: ActiveBystanderIncident = {
         incidentId: res.incidentId,
         bystanderToken: res.bystanderToken,
         gridId: res.gridId,
         alertedAmbulanceCount: res.alertedAmbulanceCount,
+        alertedProfessionalCount: res.alertedProfessionalCount,
       };
       setActiveIncident(payload);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send SOS');
     } finally {
@@ -158,13 +182,17 @@ export function BystanderView() {
     if (!activeIncident) return;
     setChipsSaved(false);
     try {
+      const extraNote = driveLink.trim()
+        ? `${chips.landmarkDescription ? `${chips.landmarkDescription} | ` : ''}Drive: ${driveLink.trim()}`
+        : chips.landmarkDescription || undefined;
+
       await api.patchIncident(
         activeIncident.incidentId,
         {
           severityEstimate: severity,
           optionalDetails: {
             ...chips,
-            landmarkDescription: chips.landmarkDescription || undefined,
+            landmarkDescription: extraNote,
           },
         },
         activeIncident.bystanderToken,
@@ -175,11 +203,11 @@ export function BystanderView() {
     }
   };
 
-  const handleMediaSelect = async (file: File | undefined) => {
-    if (!file || !activeIncident) return;
+  const uploadFile = async (file: File) => {
+    if (!activeIncident) return;
     const isVideo = file.type.startsWith('video/');
     const mediaType = isVideo ? 'VIDEO' : 'IMAGE';
-    const mimeType = file.type as
+    const mimeType = (file.type || 'image/jpeg') as
       | 'video/mp4'
       | 'video/webm'
       | 'video/quicktime'
@@ -187,7 +215,7 @@ export function BystanderView() {
       | 'image/png'
       | 'image/webp';
 
-    setUploadStatus(`Uploading ${file.name} in background...`);
+    setUploadStatus(`Uploading ${file.name}...`);
     try {
       const presigned = await api.presignMedia(
         activeIncident.incidentId,
@@ -201,85 +229,138 @@ export function BystanderView() {
         'UPLOADED',
         activeIncident.bystanderToken,
       );
-      setUploadStatus(`Uploaded ${file.name}`);
+      setUploadStatus(`Uploaded ${file.name} (shared with assigned responders)`);
     } catch {
-      setUploadStatus('Upload failed after retries — dispatch remains active');
+      setUploadStatus('Upload failed after retries — emergency dispatch stays active');
     }
   };
 
+  const openCamera = async () => {
+    setError(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError('Live camera not available in this browser; use Capture / File Upload below.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+      });
+      streamRef.current = stream;
+      setCameraOpen(true);
+      setTimeout(() => {
+        if (videoRef.current) videoRef.current.srcObject = stream;
+      }, 50);
+    } catch {
+      setError('Camera permission denied. You can still attach photos/videos from storage.');
+    }
+  };
+
+  const closeCamera = () => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setCameraOpen(false);
+  };
+
+  const capturePhotoFromStream = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          const file = new File([blob], `crash-photo-${Date.now()}.jpg`, {
+            type: 'image/jpeg',
+          });
+          void uploadFile(file);
+        }
+        closeCamera();
+      },
+      'image/jpeg',
+      0.85,
+    );
+  };
+
   const resetSos = () => {
-    localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STORAGE_KEY);
     setActiveIncident(null);
     setDetail(null);
     setResponderLoc(null);
     setUploadStatus(null);
     setChipsSaved(false);
+    setDriveLink('');
   };
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-red-900/60 bg-slate-900/90 p-5 shadow-lg">
+      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-bold text-white flex items-center gap-2">
-              <AlertTriangle className="h-6 w-6 text-red-500" />
-              1-Tap Emergency SOS (No Login Required)
-            </h2>
-            <p className="text-sm text-slate-300 mt-1">
-              Alerts nearest ambulances and first responders in under 2 seconds.
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 border border-rose-200">
+              <AlertTriangle className="h-3.5 w-3.5" />
+              Citizen Emergency SOS
+            </span>
+            <h1 className="mt-2 text-2xl font-extrabold text-slate-900">
+              Report an Accident &amp; Dispatch Help
+            </h1>
+            <p className="text-sm text-slate-500">
+              Only your contact number &amp; live location are required to dispatch nearby ambulances and doctors.
             </p>
           </div>
           <button
             type="button"
             onClick={requestGps}
-            className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700 border border-slate-600"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100"
           >
-            <MapPin className="h-4 w-4 text-red-400" />
-            Use My GPS
+            <MapPin className="h-4 w-4 text-rose-600" />
+            Use Live GPS
           </button>
         </div>
 
-        <p className="mt-2 text-xs text-slate-400" role="status">
-          Location: {coords.latitude.toFixed(5)}, {coords.longitude.toFixed(5)} — {gpsStatus}
+        <p className="text-xs font-medium text-slate-500" role="status">
+          Pin: {coords.latitude.toFixed(5)}, {coords.longitude.toFixed(5)} — {gpsStatus}
         </p>
 
-        <div className="mt-4">
-          <MapView
-            center={BENGALURU_DEFAULT_CENTER}
-            incidentLocation={coords}
-            responderLocation={responderLoc}
-            onPickLocation={activeIncident ? undefined : setCoords}
-          />
-        </div>
+        <MapView
+          center={BENGALURU_DEFAULT_CENTER}
+          incidentLocation={coords}
+          responderLocation={responderLoc}
+          onPickLocation={activeIncident ? undefined : setCoords}
+          heightClassName="h-72"
+        />
 
         {error && (
           <div
             role="alert"
-            className="mt-3 rounded-lg border border-red-700 bg-red-950/60 px-4 py-2 text-sm text-red-200"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
           >
             {error}
           </div>
         )}
 
         {!activeIncident ? (
-          <div className="mt-4 space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-4 pt-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm">
-                <span className="text-slate-300">Bystander Phone (Optional)</span>
+                <span className="font-semibold text-slate-700">Your Contact Phone</span>
                 <input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
                   placeholder="+919876543210"
                 />
               </label>
               <label className="block text-sm">
-                <span className="text-slate-300">Estimated Severity</span>
+                <span className="font-semibold text-slate-700">Estimated Severity</span>
                 <select
                   value={severity}
                   onChange={(e) => setSeverity(e.target.value as SeverityEstimate)}
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
                 >
                   <option value="CRITICAL">CRITICAL</option>
                   <option value="HIGH">HIGH</option>
@@ -290,64 +371,68 @@ export function BystanderView() {
               </label>
             </div>
 
-            <label className="flex items-center gap-2 text-sm text-slate-300">
+            <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
               <input
                 type="checkbox"
                 checked={consentShare}
                 onChange={(e) => setConsentShare(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-600"
+                className="h-4 w-4 rounded border-slate-300 text-rose-600"
               />
-              Share my phone & exact location only with the accepted responder
+              Share my phone &amp; exact location only with the accepted ambulance / medical practitioner
             </label>
 
             <button
               type="button"
-              onClick={handleSos}
+              onClick={() => void handleSos()}
               disabled={sendingSos}
-              className="w-full rounded-xl bg-red-600 px-6 py-4 text-lg font-extrabold tracking-wide text-white shadow-lg hover:bg-red-500 focus:outline-none focus:ring-4 focus:ring-red-400 disabled:opacity-60"
+              className="w-full rounded-2xl bg-rose-600 px-6 py-4 text-base font-extrabold tracking-wide text-white shadow-sm hover:bg-rose-500 focus:outline-none focus:ring-4 focus:ring-rose-200 disabled:opacity-60 transition-colors"
             >
               {sendingSos ? 'DISPATCHING EMERGENCY ALERT...' : 'SEND EMERGENCY SOS NOW'}
             </button>
           </div>
         ) : (
-          <div className="mt-5 space-y-5 border-t border-slate-800 pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-950/50 border border-emerald-700/60 p-4">
+          <div className="space-y-5 border-t border-slate-200 pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
               <div>
-                <p className="text-sm font-semibold text-emerald-300 flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5" />
+                <p className="text-sm font-bold text-emerald-800 flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
                   SOS Live — Status: {detail?.status ?? 'ALERTING'}
                 </p>
-                <p className="text-xs text-slate-300 mt-1">
-                  Incident ID: {activeIncident.incidentId} • Grid: {activeIncident.gridId} •{' '}
-                  {activeIncident.alertedAmbulanceCount} ambulance(s) alerted
+                <p className="text-xs text-emerald-700 mt-1">
+                  Incident {activeIncident.incidentId.slice(0, 8)} • Grid {activeIncident.gridId} •{' '}
+                  {activeIncident.alertedAmbulanceCount} ambulance(s) &amp;{' '}
+                  {activeIncident.alertedProfessionalCount} practitioner(s) alerted
                 </p>
               </div>
               <button
                 type="button"
                 onClick={resetSos}
-                className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+                className="rounded-xl border border-emerald-300 bg-white px-3.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50"
               >
-                New SOS
+                Report Another
               </button>
             </div>
 
             {detail && detail.assignedResponders.length > 0 && (
-              <div className="rounded-xl border border-blue-800 bg-blue-950/40 p-4">
-                <h3 className="text-sm font-bold text-blue-200">
-                  Assigned Responder En Route
-                </h3>
+              <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-4 space-y-3">
+                <h2 className="text-sm font-bold text-sky-900">
+                  Assigned Rescue Team En Route
+                </h2>
                 {detail.assignedResponders.map((r) => (
-                  <div key={r.responderId} className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div
+                    key={r.responderId}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-100 bg-white p-3 text-sm"
+                  >
                     <div>
-                      <p className="font-semibold text-white">{r.name}</p>
-                      <p className="text-xs text-slate-300">
+                      <p className="font-bold text-slate-900">{r.name}</p>
+                      <p className="text-xs text-slate-500">
                         {r.assignmentRole} • {r.operationalStatus}
                         {r.vehicleNumber ? ` • ${r.vehicleNumber}` : ''}
                       </p>
                     </div>
                     <a
                       href={`tel:${r.phone}`}
-                      className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-bold text-white"
                     >
                       <Phone className="h-3.5 w-3.5" />
                       {r.phone}
@@ -357,10 +442,12 @@ export function BystanderView() {
               </div>
             )}
 
-            <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
-              <h3 className="text-sm font-bold text-slate-200">
-                Optional Quick Details (Non-Blocking)
-              </h3>
+            {/* Media & Optional Details */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 space-y-4">
+              <h2 className="text-sm font-bold text-slate-900">
+                Attach Scene Photos / Videos &amp; Hazard Info (Non-Blocking)
+              </h2>
+
               <div className="flex flex-wrap gap-2">
                 {(
                   [
@@ -374,17 +461,18 @@ export function BystanderView() {
                     key={key}
                     type="button"
                     onClick={() => setChips((prev) => ({ ...prev, [key]: !prev[key] }))}
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold border ${
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold border transition-colors ${
                       chips[key]
-                        ? 'bg-amber-500 text-slate-950 border-amber-400'
-                        : 'bg-slate-900 text-slate-300 border-slate-700'
+                        ? 'bg-amber-100 text-amber-900 border-amber-400'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                     }`}
                   >
                     {label}
                   </button>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-3">
+
+              <div className="grid gap-3 sm:grid-cols-2">
                 <input
                   type="text"
                   value={chips.landmarkDescription}
@@ -392,32 +480,85 @@ export function BystanderView() {
                     setChips((prev) => ({ ...prev, landmarkDescription: e.target.value }))
                   }
                   placeholder="Landmark notes (e.g., Silk Board flyover)"
-                  className="flex-1 min-w-[200px] rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                  className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900"
                 />
+                <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2">
+                  <HardDrive className="h-4 w-4 text-slate-400 shrink-0" />
+                  <input
+                    type="url"
+                    value={driveLink}
+                    onChange={(e) => setDriveLink(e.target.value)}
+                    placeholder="Google Drive link (optional)"
+                    className="w-full text-sm text-slate-900 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={handleSaveDetails}
-                  className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 border border-slate-600"
+                  onClick={() => void openCamera()}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100"
                 >
-                  {chipsSaved ? 'Saved' : 'Update Details'}
+                  <Camera className="h-4 w-4 text-rose-600" />
+                  Open Camera
+                </button>
+
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100">
+                  <FolderOpen className="h-4 w-4 text-sky-600" />
+                  Upload from Device / Drive
+                  <input
+                    type="file"
+                    accept="image/*,video/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void uploadFile(f);
+                    }}
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => void handleSaveDetails()}
+                  className="ml-auto rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                >
+                  {chipsSaved ? 'Details Updated' : 'Save Details'}
                 </button>
               </div>
 
-              <div className="pt-2 border-t border-slate-800 flex flex-wrap items-center gap-3">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 border border-slate-600">
-                  <Upload className="h-4 w-4" />
-                  Attach Photo / Video (Async Retry)
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
-                    className="hidden"
-                    onChange={(e) => void handleMediaSelect(e.target.files?.[0])}
+              {uploadStatus && (
+                <p className="text-xs font-semibold text-sky-700">{uploadStatus}</p>
+              )}
+
+              {cameraOpen && (
+                <div className="rounded-xl border border-slate-300 bg-white p-3 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-700">Live Camera Capture</span>
+                    <button
+                      type="button"
+                      onClick={closeCamera}
+                      className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    className="w-full max-h-56 rounded-lg bg-slate-900 object-cover"
                   />
-                </label>
-                {uploadStatus && (
-                  <span className="text-xs text-slate-300">{uploadStatus}</span>
-                )}
-              </div>
+                  <button
+                    type="button"
+                    onClick={capturePhotoFromStream}
+                    className="w-full rounded-xl bg-rose-600 py-2 text-xs font-bold text-white hover:bg-rose-500"
+                  >
+                    Capture &amp; Upload Photo
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
