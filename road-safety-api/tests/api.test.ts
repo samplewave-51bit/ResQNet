@@ -1,0 +1,270 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  AcceptIncidentResponseSchema,
+  CreateIncidentResponseSchema,
+  GridCoverageResponseSchema,
+  IncidentDetailResponseSchema,
+} from '@samplewave-51bit/dispatch-core';
+import { buildApp, type AppContext } from '../src/app.js';
+
+let ctx: AppContext;
+
+async function login(phone: string, password = 'Password123!') {
+  const res = await ctx.app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/login',
+    payload: { phoneOrEmail: phone, password },
+  });
+  expect(res.statusCode).toBe(200);
+  return res.json() as { accessToken: string; user: { id: string; role: string } };
+}
+
+async function registerAmbulance(idx: number) {
+  const phone = `+919800000${String(idx).padStart(3, '0')}`;
+  const res = await ctx.app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/register',
+    payload: {
+      role: 'AMBULANCE',
+      name: `Race Ambulance ${idx}`,
+      phone,
+      password: 'Password123!',
+      consentLocationShare: true,
+      responderProfile: {
+        responderType: 'AMBULANCE',
+        vehicleNumber: `KA-01-RC-${idx}`,
+        licenseOrCertId: `LIC-${idx}`,
+      },
+    },
+  });
+  expect(res.statusCode).toBe(201);
+  return res.json() as { accessToken: string; user: { id: string } };
+}
+
+beforeAll(async () => {
+  ctx = await buildApp({
+    enableBackgroundWorker: false,
+    configOverrides: { jwtSecret: 'test-secret-key' },
+  });
+});
+
+afterAll(async () => {
+  await ctx.app.close();
+});
+
+describe('road-safety-api End-to-End & Concurrency', () => {
+  it('allows guest SOS creation, enforces RBAC/privacy masking, and validates Zod contracts', async () => {
+    const sosRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/incidents',
+      payload: {
+        location: { latitude: 12.9176, longitude: 77.6238, accuracyMeters: 10 },
+        severityEstimate: 'HIGH',
+        bystanderPhoneTemp: '+919876543210',
+        consentContactShare: true,
+      },
+    });
+    expect(sosRes.statusCode).toBe(201);
+    const created = CreateIncidentResponseSchema.parse(sosRes.json());
+    expect(created.status).toBe('ALERTING');
+    expect(created.alertedAmbulanceCount).toBeGreaterThanOrEqual(1);
+
+    // Unassigned ambulance must NOT see bystander phone or exact location
+    const amb3 = await login('+919900000103');
+    const unassignedView = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/incidents/${created.incidentId}`,
+      headers: { authorization: `Bearer ${amb3.accessToken}` },
+    });
+    expect(unassignedView.statusCode).toBe(200);
+    const parsedUnassigned = IncidentDetailResponseSchema.parse(unassignedView.json());
+    expect(parsedUnassigned.bystanderContact).toBeNull();
+    expect(parsedUnassigned.assignedResponders).toEqual([]);
+
+    // Creator (via x-bystander-token) CAN see bystanderContact and patch details
+    const patchRes = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/incidents/${created.incidentId}`,
+      headers: { 'x-bystander-token': created.bystanderToken },
+      payload: {
+        optionalDetails: { vehicleCount: 2, victimsTrapped: true },
+      },
+    });
+    expect(patchRes.statusCode).toBe(200);
+
+    const creatorView = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/incidents/${created.incidentId}`,
+      headers: { 'x-bystander-token': created.bystanderToken },
+    });
+    expect(creatorView.statusCode).toBe(200);
+    const parsedCreator = IncidentDetailResponseSchema.parse(creatorView.json());
+    expect(parsedCreator.bystanderContact?.phone).toBe('+919876543210');
+    expect(parsedCreator.optionalDetails?.victimsTrapped).toBe(true);
+  });
+
+  it('guarantees atomic acceptance: 8 parallel ambulance accepts -> 1x 200 OK and 7x 409 Conflict', async () => {
+    const sosRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/incidents',
+      payload: {
+        location: { latitude: 12.9716, longitude: 77.5946 },
+        severityEstimate: 'CRITICAL',
+        bystanderPhoneTemp: '+919111122222',
+      },
+    });
+    expect(sosRes.statusCode).toBe(201);
+    const { incidentId } = sosRes.json() as { incidentId: string };
+
+    const ambulances = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => registerAmbulance(i + 1)),
+    );
+
+    const responses = await Promise.all(
+      ambulances.map((a) =>
+        ctx.app.inject({
+          method: 'POST',
+          url: `/api/v1/incidents/${incidentId}/accept`,
+          headers: { authorization: `Bearer ${a.accessToken}` },
+        }),
+      ),
+    );
+
+    const okResponses = responses.filter((r) => r.statusCode === 200);
+    const conflictResponses = responses.filter((r) => r.statusCode === 409);
+
+    expect(okResponses).toHaveLength(1);
+    expect(conflictResponses).toHaveLength(7);
+
+    const accepted = AcceptIncidentResponseSchema.parse(okResponses[0]!.json());
+    expect(accepted.incidentStatus).toBe('DISPATCHED');
+    expect(accepted.responderStatus).toBe('DISPATCHED');
+    expect(accepted.bystanderPhone).toBe('+919111122222');
+
+    for (const c of conflictResponses) {
+      expect(c.json().error.code).toBe('CONFLICT_ALREADY_CLAIMED');
+    }
+  });
+
+  it('syncs responder operational status through incident progression and flags understaffed grids', async () => {
+    const admin = await login('+919900000001');
+    const amb1 = await login('+919900000101');
+
+    // Before dispatch, Silk Board has 2 AVAILABLE ambulances
+    const beforeCov = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/grids/coverage',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+    });
+    expect(beforeCov.statusCode).toBe(200);
+    const beforeData = GridCoverageResponseSchema.parse(beforeCov.json());
+    expect(beforeData.grids[0]!.availableAmbulances).toBe(2);
+    expect(beforeData.grids[0]!.isUnderstaffed).toBe(false);
+
+    // Create & accept incident
+    const sosRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/incidents',
+      payload: { location: { latitude: 12.9176, longitude: 77.6238 } },
+    });
+    const { incidentId } = sosRes.json() as { incidentId: string };
+
+    const acceptRes = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/v1/incidents/${incidentId}/accept`,
+      headers: { authorization: `Bearer ${amb1.accessToken}` },
+    });
+    expect(acceptRes.statusCode).toBe(200);
+
+    // After dispatch, Silk Board drops to 1 AVAILABLE -> understaffed!
+    const afterCov = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/grids/coverage',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+    });
+    const afterData = GridCoverageResponseSchema.parse(afterCov.json());
+    expect(afterData.grids[0]!.availableAmbulances).toBe(1);
+    expect(afterData.grids[0]!.isUnderstaffed).toBe(true);
+
+    // Progress incident: DISPATCHED -> EN_ROUTE -> ARRIVED_ON_SCENE -> TRANSPORTING -> RESOLVED
+    for (const status of ['EN_ROUTE', 'ARRIVED_ON_SCENE', 'TRANSPORTING', 'RESOLVED']) {
+      const stRes = await ctx.app.inject({
+        method: 'POST',
+        url: `/api/v1/incidents/${incidentId}/status`,
+        headers: { authorization: `Bearer ${amb1.accessToken}` },
+        payload: { status },
+      });
+      expect(stRes.statusCode).toBe(200);
+    }
+
+    // After RESOLVED, responder should auto-sync to RETURNING
+    const meRes = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/responders/me',
+      headers: { authorization: `Bearer ${amb1.accessToken}` },
+    });
+    expect(meRes.statusCode).toBe(200);
+    expect(meRes.json().operationalStatus).toBe('RETURNING');
+  });
+
+  it('handles presigned media upload & confirm and rejects non-admin grid coverage access', async () => {
+    const amb1 = await login('+919900000101');
+    const nonAdminCov = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/grids/coverage',
+      headers: { authorization: `Bearer ${amb1.accessToken}` },
+    });
+    expect(nonAdminCov.statusCode).toBe(403);
+
+    const sosRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/incidents',
+      payload: { location: { latitude: 12.9716, longitude: 77.5946 } },
+    });
+    const { incidentId, bystanderToken } = sosRes.json() as {
+      incidentId: string;
+      bystanderToken: string;
+    };
+
+    const presignRes = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/v1/incidents/${incidentId}/media/presign`,
+      headers: { 'x-bystander-token': bystanderToken },
+      payload: {
+        mediaType: 'IMAGE',
+        mimeType: 'image/jpeg',
+        sizeBytes: 1024,
+      },
+    });
+    expect(presignRes.statusCode).toBe(201);
+    const { mediaId, uploadUrl } = presignRes.json() as {
+      mediaId: string;
+      uploadUrl: string;
+    };
+
+    const uploadPath = new URL(uploadUrl).pathname + new URL(uploadUrl).search;
+    const putRes = await ctx.app.inject({
+      method: 'PUT',
+      url: uploadPath,
+      headers: { 'content-type': 'image/jpeg' },
+      payload: Buffer.from('fake-jpeg-bytes'),
+    });
+    expect(putRes.statusCode).toBe(200);
+
+    const confirmRes = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/v1/incidents/${incidentId}/media/confirm`,
+      headers: { 'x-bystander-token': bystanderToken },
+      payload: { mediaId, uploadStatus: 'UPLOADED' },
+    });
+    expect(confirmRes.statusCode).toBe(200);
+
+    const viewRes = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/incidents/${incidentId}`,
+      headers: { 'x-bystander-token': bystanderToken },
+    });
+    expect(viewRes.statusCode).toBe(200);
+    expect(viewRes.json().media[0].signedReadUrl).toContain('/api/v1/media-local/');
+  });
+});
