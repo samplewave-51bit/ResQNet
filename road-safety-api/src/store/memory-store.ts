@@ -23,6 +23,8 @@ import bcrypt from 'bcryptjs';
 import type {
   AuditLogInput,
   DispatchStore,
+  LicenseReviewStatus,
+  MedicalSpecialty,
   StoredAssignment,
   StoredIncident,
   StoredMedia,
@@ -33,6 +35,8 @@ import type {
 export class MemoryDispatchStore implements DispatchStore {
   private readonly users = new Map<string, StoredUser>();
   private readonly usersByPhone = new Map<string, string>();
+  private readonly usersByEmail = new Map<string, string>();
+  private readonly usersByGoogleSub = new Map<string, string>();
   private readonly responders = new Map<string, StoredResponderProfile>();
   private readonly incidents = new Map<string, StoredIncident>();
   private readonly assignments: StoredAssignment[] = [];
@@ -58,12 +62,30 @@ export class MemoryDispatchStore implements DispatchStore {
       name: 'Bengaluru Ops Control',
       phone: '+919900000001',
       email: 'ops@roadsafety.local',
+      needsRoleSelection: false,
       passwordHash: demoPasswordHash,
       isVerified: true,
       consentLocationShare: true,
       createdAt: now,
     });
     this.usersByPhone.set('+919900000001', adminId);
+    this.usersByEmail.set('ops@roadsafety.local', adminId);
+
+    const citizenId = 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1';
+    this.users.set(citizenId, {
+      id: citizenId,
+      role: 'BYSTANDER',
+      name: 'Aarav Sharma (Citizen)',
+      phone: '+919900000301',
+      email: 'citizen@roadsafety.local',
+      needsRoleSelection: false,
+      passwordHash: demoPasswordHash,
+      isVerified: true,
+      consentLocationShare: true,
+      createdAt: now,
+    });
+    this.usersByPhone.set('+919900000301', citizenId);
+    this.usersByEmail.set('citizen@roadsafety.local', citizenId);
 
     const silkBoardCenter = getGridCenter(this.gridZones[0]!.gridId);
     const hebbalCenter = getGridCenter(this.gridZones[1]!.gridId);
@@ -126,6 +148,7 @@ export class MemoryDispatchStore implements DispatchStore {
         name: r.name,
         phone: r.phone,
         email: null,
+        needsRoleSelection: false,
         passwordHash: demoPasswordHash,
         isVerified: true,
         consentLocationShare: true,
@@ -137,6 +160,10 @@ export class MemoryDispatchStore implements DispatchStore {
         responderType: r.role,
         vehicleNumber: r.vehicleNumber,
         licenseOrCertId: r.licenseOrCertId,
+        medicalSpecialty: r.role === 'PROFESSIONAL' ? 'SURGEON' : null,
+        licenseDocumentName: r.role === 'PROFESSIONAL' ? 'KMC-98765-verified.pdf' : null,
+        licenseReviewStatus: 'VERIFIED',
+        licenseRejectionReason: null,
         verificationStatus: 'VERIFIED',
         operationalStatus: 'AVAILABLE',
         currentLocation: r.location,
@@ -169,10 +196,15 @@ export class MemoryDispatchStore implements DispatchStore {
     name: string;
     phone: string;
     email?: string;
+    googleSub?: string;
+    needsRoleSelection?: boolean;
     passwordHash: string;
     responderType?: ResponderType;
     vehicleNumber?: string;
     licenseOrCertId?: string;
+    medicalSpecialty?: MedicalSpecialty;
+    licenseDocumentName?: string;
+    licenseReviewStatus?: LicenseReviewStatus;
     verificationStatus?: VerificationStatus;
   }): Promise<{ user: StoredUser; responder: StoredResponderProfile | null }> {
     const id = crypto.randomUUID();
@@ -183,6 +215,8 @@ export class MemoryDispatchStore implements DispatchStore {
       name: input.name,
       phone: input.phone,
       email: input.email ?? null,
+      googleSub: input.googleSub ?? null,
+      needsRoleSelection: input.needsRoleSelection ?? false,
       passwordHash: input.passwordHash,
       isVerified: input.verificationStatus === 'VERIFIED',
       consentLocationShare: true,
@@ -190,6 +224,8 @@ export class MemoryDispatchStore implements DispatchStore {
     };
     this.users.set(id, user);
     this.usersByPhone.set(input.phone, id);
+    if (input.email) this.usersByEmail.set(input.email.toLowerCase(), id);
+    if (input.googleSub) this.usersByGoogleSub.set(input.googleSub, id);
 
     let responder: StoredResponderProfile | null = null;
     if (input.role === 'AMBULANCE' || input.role === 'PROFESSIONAL') {
@@ -198,6 +234,12 @@ export class MemoryDispatchStore implements DispatchStore {
         responderType: input.responderType ?? input.role,
         vehicleNumber: input.vehicleNumber ?? null,
         licenseOrCertId: input.licenseOrCertId ?? 'PENDING-ID',
+        medicalSpecialty: input.medicalSpecialty ?? null,
+        licenseDocumentName: input.licenseDocumentName ?? null,
+        licenseReviewStatus:
+          input.licenseReviewStatus ??
+          (input.role === 'PROFESSIONAL' ? 'PENDING' : 'VERIFIED'),
+        licenseRejectionReason: null,
         verificationStatus: input.verificationStatus ?? 'VERIFIED',
         operationalStatus: 'AVAILABLE',
         currentLocation: null,
@@ -214,6 +256,131 @@ export class MemoryDispatchStore implements DispatchStore {
     const id = this.usersByPhone.get(phone);
     if (!id) return null;
     return this.findUserById(id);
+  }
+
+  async findUserByEmail(email: string) {
+    const id = this.usersByEmail.get(email.toLowerCase());
+    if (!id) return null;
+    return this.findUserById(id);
+  }
+
+  async findUserByGoogleSub(googleSub: string) {
+    const id = this.usersByGoogleSub.get(googleSub);
+    if (!id) return null;
+    return this.findUserById(id);
+  }
+
+  async completeOnboarding(params: {
+    userId: string;
+    role: UserRole;
+    phone?: string;
+    vehicleNumber?: string;
+    licenseOrCertId?: string;
+    medicalSpecialty?: MedicalSpecialty;
+    licenseDocumentName?: string;
+  }) {
+    const found = await this.findUserById(params.userId);
+    if (!found) return null;
+    const { user } = found;
+    user.role = params.role;
+    user.needsRoleSelection = false;
+    if (params.phone && params.phone !== user.phone) {
+      this.usersByPhone.delete(user.phone);
+      user.phone = params.phone;
+      this.usersByPhone.set(params.phone, user.id);
+    }
+
+    let responder: StoredResponderProfile | null = null;
+    if (params.role === 'AMBULANCE' || params.role === 'PROFESSIONAL') {
+      const defaultLoc = getGridCenter(this.gridZones[0]!.gridId);
+      const isPro = params.role === 'PROFESSIONAL';
+      const rejected =
+        isPro &&
+        (params.licenseOrCertId?.toUpperCase().includes('INVALID') ?? false);
+      responder = {
+        userId: user.id,
+        responderType: params.role,
+        vehicleNumber: params.vehicleNumber ?? null,
+        licenseOrCertId: params.licenseOrCertId ?? 'VERIFIED-DEMO',
+        medicalSpecialty: params.medicalSpecialty ?? (isPro ? 'PRIMARY_DOCTOR' : null),
+        licenseDocumentName: params.licenseDocumentName ?? null,
+        licenseReviewStatus: isPro
+          ? rejected
+            ? 'REJECTED'
+            : 'VERIFIED'
+          : 'VERIFIED',
+        licenseRejectionReason: rejected
+          ? 'License ID does not match the selected medical practitioner role. Please update your role or upload a valid license.'
+          : null,
+        verificationStatus: rejected ? 'PENDING' : 'VERIFIED',
+        operationalStatus: 'AVAILABLE',
+        currentLocation: defaultLoc,
+        currentGridId: getGridId(defaultLoc),
+        lastSeenAt: new Date(),
+      };
+      this.responders.set(user.id, responder);
+    }
+
+    return { user, responder };
+  }
+
+  async updatePractitionerLicense(params: {
+    userId: string;
+    medicalSpecialty: MedicalSpecialty;
+    licenseOrCertId: string;
+    licenseDocumentName: string;
+  }) {
+    const responder = this.responders.get(params.userId);
+    if (!responder) return null;
+    const isRejected =
+      params.licenseOrCertId.toUpperCase().includes('INVALID') ||
+      params.licenseDocumentName.toLowerCase().includes('invalid');
+
+    responder.medicalSpecialty = params.medicalSpecialty;
+    responder.licenseOrCertId = params.licenseOrCertId;
+    responder.licenseDocumentName = params.licenseDocumentName;
+    responder.licenseReviewStatus = isRejected ? 'REJECTED' : 'VERIFIED';
+    responder.licenseRejectionReason = isRejected
+      ? 'Uploaded license does not match the selected practitioner role. Please switch role or upload a valid certificate.'
+      : null;
+    responder.verificationStatus = isRejected ? 'PENDING' : 'VERIFIED';
+    return responder;
+  }
+
+  async reviewPractitionerLicense(params: {
+    userId: string;
+    approved: boolean;
+    reason?: string;
+  }) {
+    const responder = this.responders.get(params.userId);
+    if (!responder) return null;
+    responder.licenseReviewStatus = params.approved ? 'VERIFIED' : 'REJECTED';
+    responder.licenseRejectionReason = params.approved
+      ? null
+      : (params.reason ??
+        'License verification failed for the selected role. Please update your role or re-upload.');
+    responder.verificationStatus = params.approved ? 'VERIFIED' : 'SUSPENDED';
+    return responder;
+  }
+
+  async listResponderHistory(responderId: string) {
+    return this.assignments
+      .filter((a) => a.responderId === responderId)
+      .map((assignment) => ({
+        assignment,
+        incident: this.incidents.get(assignment.incidentId)!,
+      }))
+      .filter((entry) => Boolean(entry.incident))
+      .sort(
+        (a, b) =>
+          b.assignment.acceptedAt.getTime() - a.assignment.acceptedAt.getTime(),
+      );
+  }
+
+  async listOpenAlertingIncidents() {
+    return Array.from(this.incidents.values())
+      .filter((i) => i.status === 'ALERTING' || i.status === 'DISPATCHED')
+      .sort((a, b) => b.reportedAt.getTime() - a.reportedAt.getTime());
   }
 
   async findUserById(id: string) {

@@ -10,6 +10,21 @@ export function registerGridRoutes(
 ): void {
   const { store, config } = deps;
 
+  app.get('/api/v1/public/stats', async (_request, reply) => {
+    const [zones, responders] = await Promise.all([
+      store.listGridZones(),
+      store.listAllResponders(),
+    ]);
+    const availableUnits = responders.filter(
+      ({ responder }) => responder.operationalStatus === 'AVAILABLE',
+    ).length;
+    return reply.send({
+      monitoredGrids: zones.length,
+      availableResponders: availableUnits,
+      totalResponders: responders.length,
+    });
+  });
+
   app.get('/api/v1/grids/coverage', async (request, reply) => {
     const auth = extractAuthContext(request, config.jwtSecret);
     if (auth.kind !== 'user' || auth.role !== 'ADMIN') {

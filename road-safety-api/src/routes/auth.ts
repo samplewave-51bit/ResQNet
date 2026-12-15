@@ -4,6 +4,7 @@ import {
   RegisterRequestSchema,
 } from '@samplewave-51bit/dispatch-core';
 import {
+  extractAuthContext,
   hashPassword,
   signUserTokens,
   verifyPassword,
@@ -11,7 +12,7 @@ import {
   type AccessTokenPayload,
 } from '../auth.js';
 import type { AppConfig } from '../config.js';
-import type { DispatchStore } from '../store/types.js';
+import type { DispatchStore, MedicalSpecialty } from '../store/types.js';
 
 export function registerAuthRoutes(
   app: FastifyInstance,
@@ -75,7 +76,126 @@ export function registerAuthRoutes(
         name: user.name,
         phone: user.phone,
         isVerified: user.isVerified,
+        needsRoleSelection: user.needsRoleSelection ?? false,
       },
+    });
+  });
+
+  app.post('/api/v1/auth/google', async (request, reply) => {
+    const body = request.body as {
+      email?: string;
+      name?: string;
+      googleSub?: string;
+    } | undefined;
+
+    if (!body?.email || !body?.name) {
+      return reply.status(400).send({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Google email and name are required',
+        },
+      });
+    }
+
+    const googleSub = body.googleSub ?? `google-${body.email.toLowerCase()}`;
+    let found =
+      (await store.findUserByGoogleSub(googleSub)) ??
+      (await store.findUserByEmail(body.email));
+
+    if (!found) {
+      const passwordHash = await hashPassword(`google-oauth-${googleSub}`);
+      const syntheticPhone = `+9190${String(Math.floor(10000000 + Math.random() * 89999999))}`;
+      found = await store.createUser({
+        role: 'BYSTANDER',
+        name: body.name.trim(),
+        phone: syntheticPhone,
+        email: body.email.trim().toLowerCase(),
+        googleSub,
+        needsRoleSelection: true,
+        passwordHash,
+        verificationStatus: 'VERIFIED',
+      });
+    }
+
+    await store.appendAuditLog({
+      actorId: found.user.id,
+      actorRole: found.user.role,
+      action: 'AUTH_GOOGLE_LOGIN',
+      targetType: 'USER',
+      targetId: found.user.id,
+      ipAddress: request.ip,
+    });
+
+    const tokens = signUserTokens(found.user, config.jwtSecret);
+    return reply.send({
+      ...tokens,
+      user: {
+        id: found.user.id,
+        role: found.user.role,
+        name: found.user.name,
+        phone: found.user.phone,
+        email: found.user.email,
+        isVerified: found.user.isVerified,
+        needsRoleSelection: found.user.needsRoleSelection ?? false,
+      },
+    });
+  });
+
+  app.post('/api/v1/auth/onboarding', async (request, reply) => {
+    const auth = extractAuthContext(request, config.jwtSecret);
+    if (auth.kind !== 'user') {
+      return reply.status(401).send({
+        error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
+      });
+    }
+
+    const body = request.body as {
+      role?: 'BYSTANDER' | 'AMBULANCE' | 'PROFESSIONAL';
+      phone?: string;
+      vehicleNumber?: string;
+      licenseOrCertId?: string;
+      medicalSpecialty?: MedicalSpecialty;
+      licenseDocumentName?: string;
+    } | undefined;
+
+    if (!body?.role || !['BYSTANDER', 'AMBULANCE', 'PROFESSIONAL'].includes(body.role)) {
+      return reply.status(400).send({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Valid role (BYSTANDER, AMBULANCE, or PROFESSIONAL) is required',
+        },
+      });
+    }
+
+    const updated = await store.completeOnboarding({
+      userId: auth.userId,
+      role: body.role,
+      phone: body.phone,
+      vehicleNumber: body.vehicleNumber,
+      licenseOrCertId: body.licenseOrCertId,
+      medicalSpecialty: body.medicalSpecialty,
+      licenseDocumentName: body.licenseDocumentName,
+    });
+
+    if (!updated) {
+      return reply.status(404).send({
+        error: { code: 'NOT_FOUND', message: 'User not found' },
+      });
+    }
+
+    const tokens = signUserTokens(updated.user, config.jwtSecret);
+    return reply.send({
+      ...tokens,
+      user: {
+        id: updated.user.id,
+        role: updated.user.role,
+        name: updated.user.name,
+        phone: updated.user.phone,
+        email: updated.user.email,
+        isVerified: updated.user.isVerified,
+        needsRoleSelection: false,
+      },
+      responder: updated.responder,
     });
   });
 
@@ -91,7 +211,9 @@ export function registerAuthRoutes(
       });
     }
 
-    const found = await store.findUserByPhone(parsed.data.phoneOrEmail);
+    const found =
+      (await store.findUserByPhone(parsed.data.phoneOrEmail)) ??
+      (await store.findUserByEmail(parsed.data.phoneOrEmail));
     if (!found) {
       return reply.status(401).send({
         error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' },
@@ -126,6 +248,7 @@ export function registerAuthRoutes(
         name: found.user.name,
         phone: found.user.phone,
         isVerified: found.user.isVerified,
+        needsRoleSelection: found.user.needsRoleSelection ?? false,
       },
     });
   });

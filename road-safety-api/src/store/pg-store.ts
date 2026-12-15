@@ -19,6 +19,8 @@ import {
 import type {
   AuditLogInput,
   DispatchStore,
+  LicenseReviewStatus,
+  MedicalSpecialty,
   StoredAssignment,
   StoredIncident,
   StoredMedia,
@@ -113,6 +115,126 @@ export class PgDispatchStore implements DispatchStore {
     ]);
     if (res.rowCount === 0) return null;
     return this.findUserById(res.rows[0].id);
+  }
+
+  async findUserByEmail(email: string) {
+    const res = await this.pool.query(`SELECT id FROM users WHERE LOWER(email) = LOWER($1)`, [
+      email,
+    ]);
+    if (res.rowCount === 0) return null;
+    return this.findUserById(res.rows[0].id);
+  }
+
+  async findUserByGoogleSub(_googleSub: string) {
+    return null;
+  }
+
+  async completeOnboarding(params: {
+    userId: string;
+    role: UserRole;
+    phone?: string;
+    vehicleNumber?: string;
+    licenseOrCertId?: string;
+    medicalSpecialty?: MedicalSpecialty;
+    licenseDocumentName?: string;
+  }) {
+    await this.pool.query(`UPDATE users SET role = $2 WHERE id = $1`, [
+      params.userId,
+      params.role,
+    ]);
+    return this.findUserById(params.userId);
+  }
+
+  async updatePractitionerLicense(params: {
+    userId: string;
+    medicalSpecialty: MedicalSpecialty;
+    licenseOrCertId: string;
+    licenseDocumentName: string;
+  }) {
+    const res = await this.pool.query(
+      `UPDATE responder_profiles SET license_or_cert_id = $2 WHERE user_id = $1 RETURNING *`,
+      [params.userId, params.licenseOrCertId],
+    );
+    if (res.rowCount === 0) return null;
+    const found = await this.findUserById(params.userId);
+    return found?.responder ?? null;
+  }
+
+  async reviewPractitionerLicense(params: {
+    userId: string;
+    approved: boolean;
+    reason?: string;
+  }) {
+    const status: VerificationStatus = params.approved ? 'VERIFIED' : 'SUSPENDED';
+    await this.pool.query(
+      `UPDATE responder_profiles SET verification_status = $2 WHERE user_id = $1`,
+      [params.userId, status],
+    );
+    const found = await this.findUserById(params.userId);
+    return found?.responder ?? null;
+  }
+
+  async listResponderHistory(responderId: string) {
+    const res = await this.pool.query(
+      `SELECT a.*, i.*, ST_Y(i.location::geometry) AS lat, ST_X(i.location::geometry) AS lng
+       FROM incident_assignments a
+       JOIN incidents i ON i.id = a.incident_id
+       WHERE a.responder_id = $1
+       ORDER BY a.accepted_at DESC`,
+      [responderId],
+    );
+    return res.rows.map((r) => ({
+      assignment: {
+        id: r.id,
+        incidentId: r.incident_id,
+        responderId: r.responder_id,
+        assignmentRole: r.assignment_role,
+        status: r.status,
+        acceptedAt: new Date(r.accepted_at),
+      },
+      incident: {
+        id: r.incident_id,
+        bystanderUserId: r.bystander_user_id,
+        bystanderSessionHash: r.bystander_session_hash,
+        bystanderPhoneTemp: r.bystander_phone_temp,
+        location: { latitude: r.lat, longitude: r.lng },
+        gridId: r.grid_id,
+        status: r.status,
+        severityEstimate: r.severity_estimate,
+        optionalDetails: r.optional_details,
+        assignedAmbulanceId: r.assigned_ambulance_id,
+        version: r.version,
+        reportedAt: new Date(r.reported_at),
+        dispatchedAt: r.dispatched_at ? new Date(r.dispatched_at) : null,
+        arrivedAt: r.arrived_at ? new Date(r.arrived_at) : null,
+        resolvedAt: r.resolved_at ? new Date(r.resolved_at) : null,
+      },
+    }));
+  }
+
+  async listOpenAlertingIncidents() {
+    const res = await this.pool.query(
+      `SELECT *, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
+       FROM incidents WHERE status IN ('ALERTING', 'DISPATCHED')
+       ORDER BY reported_at DESC`,
+    );
+    return res.rows.map((row) => ({
+      id: row.id,
+      bystanderUserId: row.bystander_user_id,
+      bystanderSessionHash: row.bystander_session_hash,
+      bystanderPhoneTemp: row.bystander_phone_temp,
+      location: { latitude: row.lat, longitude: row.lng },
+      gridId: row.grid_id,
+      status: row.status,
+      severityEstimate: row.severity_estimate,
+      optionalDetails: row.optional_details,
+      assignedAmbulanceId: row.assigned_ambulance_id,
+      version: row.version,
+      reportedAt: new Date(row.reported_at),
+      dispatchedAt: row.dispatched_at ? new Date(row.dispatched_at) : null,
+      arrivedAt: row.arrived_at ? new Date(row.arrived_at) : null,
+      resolvedAt: row.resolved_at ? new Date(row.resolved_at) : null,
+    }));
   }
 
   async findUserById(id: string) {

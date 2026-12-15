@@ -267,4 +267,65 @@ describe('road-safety-api End-to-End & Concurrency', () => {
     expect(viewRes.statusCode).toBe(200);
     expect(viewRes.json().media[0].signedReadUrl).toContain('/api/v1/media-local/');
   });
+
+  it('supports Google OAuth + role onboarding, practitioner license rejection, and responder history', async () => {
+    const googleRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/google',
+      payload: {
+        email: 'dr.vikram@example.com',
+        name: 'Dr. Vikram Mehta',
+        googleSub: 'google-sub-vikram-1',
+      },
+    });
+    expect(googleRes.statusCode).toBe(200);
+    const googleBody = googleRes.json() as {
+      accessToken: string;
+      user: { needsRoleSelection: boolean };
+    };
+    expect(googleBody.user.needsRoleSelection).toBe(true);
+
+    const onboardRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/onboarding',
+      headers: { authorization: `Bearer ${googleBody.accessToken}` },
+      payload: {
+        role: 'PROFESSIONAL',
+        medicalSpecialty: 'SURGEON',
+        licenseOrCertId: 'INVALID-DOC-001',
+        licenseDocumentName: 'invalid-cert.pdf',
+      },
+    });
+    expect(onboardRes.statusCode).toBe(200);
+    const onboardBody = onboardRes.json() as {
+      accessToken: string;
+      responder: { licenseReviewStatus: string; licenseRejectionReason: string };
+    };
+    expect(onboardBody.responder.licenseReviewStatus).toBe('REJECTED');
+    expect(onboardBody.responder.licenseRejectionReason).toContain('does not match');
+
+    // Re-upload valid license and change role to PHYSICIAN
+    const fixRes = await ctx.app.inject({
+      method: 'PUT',
+      url: '/api/v1/responders/me/license',
+      headers: { authorization: `Bearer ${onboardBody.accessToken}` },
+      payload: {
+        medicalSpecialty: 'PHYSICIAN',
+        licenseOrCertId: 'KMC-55443',
+        licenseDocumentName: 'kmc-55443.pdf',
+      },
+    });
+    expect(fixRes.statusCode).toBe(200);
+    expect(fixRes.json().licenseReviewStatus).toBe('VERIFIED');
+
+    // Ambulance history endpoint
+    const amb1 = await login('+919900000101');
+    const histRes = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/responders/me/history',
+      headers: { authorization: `Bearer ${amb1.accessToken}` },
+    });
+    expect(histRes.statusCode).toBe(200);
+    expect(histRes.json().totalAssigned).toBeGreaterThanOrEqual(1);
+  });
 });

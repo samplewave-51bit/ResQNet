@@ -16,12 +16,26 @@ import type {
   VerificationStatus,
 } from '@samplewave-51bit/dispatch-core';
 
+export type MedicalSpecialty =
+  | 'PRIMARY_DOCTOR'
+  | 'PHYSICIAN'
+  | 'NURSE'
+  | 'SURGEON';
+
+export type LicenseReviewStatus =
+  | 'UNSUBMITTED'
+  | 'PENDING'
+  | 'VERIFIED'
+  | 'REJECTED';
+
 export interface StoredUser {
   id: string;
   role: UserRole;
   name: string;
   phone: string;
   email: string | null;
+  googleSub?: string | null;
+  needsRoleSelection?: boolean;
   passwordHash: string;
   isVerified: boolean;
   consentLocationShare: boolean;
@@ -33,6 +47,10 @@ export interface StoredResponderProfile {
   responderType: ResponderType;
   vehicleNumber: string | null;
   licenseOrCertId: string;
+  medicalSpecialty?: MedicalSpecialty | null;
+  licenseDocumentName?: string | null;
+  licenseReviewStatus?: LicenseReviewStatus;
+  licenseRejectionReason?: string | null;
   verificationStatus: VerificationStatus;
   operationalStatus: OperationalStatus;
   currentLocation: Coordinates | null;
@@ -94,10 +112,15 @@ export interface DispatchStore {
     name: string;
     phone: string;
     email?: string;
+    googleSub?: string;
+    needsRoleSelection?: boolean;
     passwordHash: string;
     responderType?: ResponderType;
     vehicleNumber?: string;
     licenseOrCertId?: string;
+    medicalSpecialty?: MedicalSpecialty;
+    licenseDocumentName?: string;
+    licenseReviewStatus?: LicenseReviewStatus;
     verificationStatus?: VerificationStatus;
   }): Promise<{ user: StoredUser; responder: StoredResponderProfile | null }>;
 
@@ -105,6 +128,48 @@ export interface DispatchStore {
     user: StoredUser;
     responder: StoredResponderProfile | null;
   } | null>;
+
+  findUserByEmail(email: string): Promise<{
+    user: StoredUser;
+    responder: StoredResponderProfile | null;
+  } | null>;
+
+  findUserByGoogleSub(googleSub: string): Promise<{
+    user: StoredUser;
+    responder: StoredResponderProfile | null;
+  } | null>;
+
+  completeOnboarding(params: {
+    userId: string;
+    role: UserRole;
+    phone?: string;
+    vehicleNumber?: string;
+    licenseOrCertId?: string;
+    medicalSpecialty?: MedicalSpecialty;
+    licenseDocumentName?: string;
+  }): Promise<{ user: StoredUser; responder: StoredResponderProfile | null } | null>;
+
+  updatePractitionerLicense(params: {
+    userId: string;
+    medicalSpecialty: MedicalSpecialty;
+    licenseOrCertId: string;
+    licenseDocumentName: string;
+  }): Promise<StoredResponderProfile | null>;
+
+  reviewPractitionerLicense(params: {
+    userId: string;
+    approved: boolean;
+    reason?: string;
+  }): Promise<StoredResponderProfile | null>;
+
+  listResponderHistory(responderId: string): Promise<
+    Array<{
+      assignment: StoredAssignment;
+      incident: StoredIncident;
+    }>
+  >;
+
+  listOpenAlertingIncidents(): Promise<StoredIncident[]>;
 
   findUserById(id: string): Promise<{
     user: StoredUser;
