@@ -62,7 +62,7 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
 
     renderWithRoute('/');
     expect(
-      screen.getByText(/Emergency care that reaches crash victims/i),
+      screen.getByText(/Saving crash victims in the/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/Live Dispatch Simulation/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Sign In \/ Google Login/i })).toBeInTheDocument();
