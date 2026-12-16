@@ -15,7 +15,7 @@ import {
   Phone,
   X,
 } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, ApiRequestError } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { useToast } from '../lib/toast-context';
 import { DispatchWsClient } from '../lib/ws';
@@ -236,7 +236,19 @@ export function BystanderView() {
       );
       sessionStorage.removeItem(PENDING_PATCH_KEY);
       setChipsSaved(true);
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiRequestError) {
+        if (err.status === 404) {
+          sessionStorage.removeItem(STORAGE_KEY);
+          sessionStorage.removeItem(PENDING_PATCH_KEY);
+          setActiveIncident(null);
+          setDetail(null);
+          setError('Previous SOS session expired after server restart. Ready for a new SOS.');
+        } else {
+          setError(err.message);
+        }
+        return;
+      }
       sessionStorage.setItem(
         PENDING_PATCH_KEY,
         JSON.stringify({

@@ -38,11 +38,7 @@ export function MapView({
       13,
     );
 
-    const tileUrl =
-      theme === 'dark'
-        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-    const tile = L.tileLayer(tileUrl, {
+    const tile = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
     }).addTo(map);
 
@@ -60,18 +56,15 @@ export function MapView({
   }, []);
 
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (tileLayerRef.current) {
-      map.removeLayer(tileLayerRef.current);
+    const container = containerRef.current;
+    if (!container) return;
+    const tilePane = container.querySelector('.leaflet-tile-pane') as HTMLElement | null;
+    if (tilePane) {
+      tilePane.style.filter =
+        theme === 'dark'
+          ? 'invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%)'
+          : 'none';
     }
-    const tileUrl =
-      theme === 'dark'
-        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-    tileLayerRef.current = L.tileLayer(tileUrl, {
-      attribution: '&copy; OpenStreetMap contributors',
-    }).addTo(map);
   }, [theme]);
 
   useEffect(() => {
