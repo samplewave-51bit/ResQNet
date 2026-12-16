@@ -160,7 +160,7 @@ export function MapView({
   return (
     <div
       ref={containerRef}
-      className={`w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 shadow-xs overflow-hidden ${heightClassName}`}
+      className={`relative z-0 isolate w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 shadow-xs overflow-hidden ${heightClassName}`}
       aria-label="Interactive emergency map"
     />
   );

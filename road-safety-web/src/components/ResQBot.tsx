@@ -70,7 +70,7 @@ export function ResQBot() {
   };
 
   return (
-    <div className="fixed bottom-4 left-4 z-50">
+    <div className="fixed bottom-4 left-4 z-[1200]">
       {!open ? (
         <button
           type="button"

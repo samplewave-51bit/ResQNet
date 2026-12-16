@@ -49,7 +49,7 @@ export function Navbar() {
   const roleMeta = user ? ROLE_LABELS[user.role] : null;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90 transition-colors">
+    <header className="sticky top-0 z-[1100] border-b border-slate-200/80 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 transition-colors">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link
           to={user ? getHomePathForRole(user) : '/'}
