@@ -24,6 +24,7 @@ import {
 } from '../lib/api';
 import { playEmergencyAlertChime } from '../lib/audio';
 import { useAuth } from '../lib/auth-context';
+import { useToast } from '../lib/toast-context';
 import { DispatchWsClient } from '../lib/ws';
 import { MapView } from './MapView';
 
@@ -41,7 +42,9 @@ const SPECIALTY_LABELS: Record<MedicalSpecialty, string> = {
 
 export function PractitionerView() {
   const { token } = useAuth();
+  const { pushToast } = useToast();
   const [subTab, setSubTab] = useState<SubTab>('cases');
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [profile, setProfile] = useState<ExtendedResponderProfile | null>(null);
   const [alerts, setAlerts] = useState<IncidentAlertEvent[]>([]);
   const [ignoredIds, setIgnoredIds] = useState<Set<string>>(new Set());
@@ -99,6 +102,11 @@ export function PractitionerView() {
       (event) => {
         if (event.type === 'incident.alert') {
           playEmergencyAlertChime();
+          pushToast({
+            kind: 'warning',
+            title: `Nearby Accident (${event.severityEstimate})`,
+            detail: `${event.distanceMeters}m away • ETA ~${Math.max(1, Math.round(event.estimatedEtaSeconds / 60))} min`,
+          });
           setAlerts((prev) =>
             prev.some((a) => a.incidentId === event.incidentId)
               ? prev
@@ -108,6 +116,11 @@ export function PractitionerView() {
           event.type === 'incident.updated' &&
           activeClaim?.incidentId === event.incidentId
         ) {
+          pushToast({
+            kind: 'info',
+            title: 'Case Updated',
+            detail: 'New bystander details or media available.',
+          });
           void api
             .getIncident(event.incidentId, { bearer: token })
             .then(setActiveDetail)
@@ -129,7 +142,8 @@ export function PractitionerView() {
   }, [token, activeClaim]);
 
   const handleAccept = async (incidentId: string) => {
-    if (!token) return;
+    if (!token || acceptingId) return;
+    setAcceptingId(incidentId);
     setError(null);
     setNotice(null);
     try {
@@ -138,8 +152,15 @@ export function PractitionerView() {
       sessionStorage.setItem(ACTIVE_PRACTITIONER_KEY, JSON.stringify(claim));
       setAlerts((prev) => prev.filter((a) => a.incidentId !== incidentId));
       setSubTab('active');
+      pushToast({
+        kind: 'success',
+        title: 'Case Accepted',
+        detail: 'Full bystander details & media unlocked.',
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not accept case');
+    } finally {
+      setAcceptingId(null);
     }
   };
 
@@ -338,12 +359,15 @@ export function PractitionerView() {
                 <div className="flex flex-wrap gap-3">
                   <button
                     type="button"
-                    disabled={profile?.licenseReviewStatus === 'REJECTED'}
+                    disabled={
+                      profile?.licenseReviewStatus === 'REJECTED' ||
+                      acceptingId === a.incidentId
+                    }
                     onClick={() => void handleAccept(a.incidentId)}
                     className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
                   >
                     <Check className="h-4 w-4" />
-                    Accept &amp; Respond
+                    {acceptingId === a.incidentId ? 'Accepting...' : 'Accept & Respond'}
                   </button>
                   <button
                     type="button"
@@ -378,15 +402,26 @@ export function PractitionerView() {
                     Status: <strong>{activeClaim.incidentStatus}</strong>
                   </p>
                 </div>
-                {activeClaim.bystanderPhone && (
+                <div className="flex flex-wrap gap-2">
                   <a
-                    href={`tel:${activeClaim.bystanderPhone}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${activeClaim.incidentLocation.latitude},${activeClaim.incidentLocation.longitude}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/60 px-4 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100"
                   >
-                    <Phone className="h-3.5 w-3.5" />
-                    Call Bystander ({activeClaim.bystanderPhone})
+                    <Navigation className="h-3.5 w-3.5" />
+                    Directions
                   </a>
-                )}
+                  {activeClaim.bystanderPhone && (
+                    <a
+                      href={`tel:${activeClaim.bystanderPhone}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      Call Bystander ({activeClaim.bystanderPhone})
+                    </a>
+                  )}
+                </div>
               </div>
 
               <MapView

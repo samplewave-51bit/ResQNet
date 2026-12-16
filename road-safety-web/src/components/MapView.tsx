@@ -118,7 +118,6 @@ export function MapView({
       })
         .bindPopup('Crash Incident Location')
         .addTo(group);
-      map.setView([incidentLocation.latitude, incidentLocation.longitude], 14);
     }
 
     if (responderLocation) {
@@ -131,6 +130,30 @@ export function MapView({
       })
         .bindPopup('Assigned Responder')
         .addTo(group);
+    }
+
+    if (incidentLocation && responderLocation) {
+      L.polyline(
+        [
+          [responderLocation.latitude, responderLocation.longitude],
+          [incidentLocation.latitude, incidentLocation.longitude],
+        ],
+        {
+          color: '#0284c7',
+          weight: 3,
+          dashArray: '6 8',
+          opacity: 0.85,
+        },
+      ).addTo(group);
+      map.fitBounds(
+        L.latLngBounds(
+          [incidentLocation.latitude, incidentLocation.longitude],
+          [responderLocation.latitude, responderLocation.longitude],
+        ),
+        { padding: [36, 36], maxZoom: 15 },
+      );
+    } else if (incidentLocation) {
+      map.setView([incidentLocation.latitude, incidentLocation.longitude], 14);
     }
   }, [incidentLocation, responderLocation, grids]);
 

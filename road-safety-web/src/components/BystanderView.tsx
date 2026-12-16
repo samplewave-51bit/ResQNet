@@ -17,11 +17,32 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
+import { useToast } from '../lib/toast-context';
 import { DispatchWsClient } from '../lib/ws';
 import { MapView } from './MapView';
 
 const STORAGE_KEY = 'resqnet_active_bystander_incident';
 const PENDING_PATCH_KEY = 'resqnet_pending_patch';
+
+const SOS_STAGES = [
+  { key: 'ALERTING', label: 'SOS Alerting' },
+  { key: 'DISPATCHED', label: 'Unit Dispatched' },
+  { key: 'EN_ROUTE', label: 'En Route / On Scene' },
+  { key: 'RESOLVED', label: 'Resolved' },
+] as const;
+
+function getStageIndex(status?: string): number {
+  if (!status || status === 'REPORTED' || status === 'ALERTING') return 0;
+  if (status === 'DISPATCHED') return 1;
+  if (
+    status === 'EN_ROUTE' ||
+    status === 'ARRIVED_ON_SCENE' ||
+    status === 'TRANSPORTING'
+  ) {
+    return 2;
+  }
+  return 3;
+}
 
 interface ActiveBystanderIncident {
   incidentId: string;
@@ -33,6 +54,7 @@ interface ActiveBystanderIncident {
 
 export function BystanderView() {
   const { token, user } = useAuth();
+  const { pushToast } = useToast();
   const [coords, setCoords] = useState<Coordinates>({
     latitude: 12.9176,
     longitude: 77.6238,
@@ -60,6 +82,7 @@ export function BystanderView() {
 
   const [detail, setDetail] = useState<IncidentDetailResponse | null>(null);
   const [responderLoc, setResponderLoc] = useState<Coordinates | null>(null);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [chips, setChips] = useState({
     victimsTrapped: false,
     victimsUnconscious: false,
@@ -126,6 +149,11 @@ export function BystanderView() {
           event.type === 'incident.updated' &&
           event.incidentId === activeIncident.incidentId
         ) {
+          pushToast({
+            kind: 'info',
+            title: `Rescue Update: ${event.status}`,
+            detail: 'Live status updated from emergency dispatch.',
+          });
           void loadDetail();
         } else if (
           event.type === 'responder.location' &&
@@ -139,15 +167,21 @@ export function BystanderView() {
           type: 'subscribe.incident',
           incidentId: activeIncident.incidentId,
         });
+        void loadDetail();
       },
     );
     ws.connect();
 
+    const timer = setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+
     return () => {
       mounted = false;
+      clearInterval(timer);
       ws.close();
     };
-  }, [activeIncident, token]);
+  }, [activeIncident, token, pushToast]);
 
   const handleSos = async () => {
     setError(null);
@@ -440,7 +474,9 @@ export function BystanderView() {
                 <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">
                   Incident {activeIncident.incidentId.slice(0, 8)} • Grid {activeIncident.gridId} •{' '}
                   {activeIncident.alertedAmbulanceCount} ambulance(s) &amp;{' '}
-                  {activeIncident.alertedProfessionalCount} practitioner(s) alerted
+                  {activeIncident.alertedProfessionalCount} practitioner(s) alerted •{' '}
+                  Elapsed {String(Math.floor(elapsedSec / 60)).padStart(2, '0')}:
+                  {String(elapsedSec % 60).padStart(2, '0')}
                 </p>
               </div>
               <button
@@ -450,6 +486,26 @@ export function BystanderView() {
               >
                 Report Another
               </button>
+            </div>
+
+            {/* 4-Stage Visual Progress Stepper */}
+            <div className="grid grid-cols-4 gap-2">
+              {SOS_STAGES.map((stage, idx) => {
+                const currentIdx = getStageIndex(detail?.status);
+                const done = idx <= currentIdx;
+                return (
+                  <div
+                    key={stage.key}
+                    className={`rounded-xl border px-3 py-2 text-center text-[11px] font-bold transition-colors ${
+                      done
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                        : 'border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-500'
+                    }`}
+                  >
+                    {idx + 1}. {stage.label}
+                  </div>
+                );
+              })}
             </div>
 
             {detail && detail.assignedResponders.length > 0 && (

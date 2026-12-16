@@ -25,6 +25,7 @@ import {
 } from '../lib/api';
 import { playEmergencyAlertChime } from '../lib/audio';
 import { useAuth } from '../lib/auth-context';
+import { useToast } from '../lib/toast-context';
 import { DispatchWsClient } from '../lib/ws';
 import { MapView } from './MapView';
 
@@ -50,7 +51,9 @@ const PROGRESSION_STEPS: Array<{ status: IncidentStatus; label: string }> = [
 
 export function AmbulanceView() {
   const { token } = useAuth();
+  const { pushToast } = useToast();
   const [subTab, setSubTab] = useState<SubTab>('dispatch');
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [profile, setProfile] = useState<ExtendedResponderProfile | null>(null);
   const [alerts, setAlerts] = useState<IncidentAlertEvent[]>([]);
   const [activeClaim, setActiveClaim] = useState<AcceptIncidentResponse | null>(
@@ -103,6 +106,11 @@ export function AmbulanceView() {
       (event) => {
         if (event.type === 'incident.alert') {
           playEmergencyAlertChime();
+          pushToast({
+            kind: 'warning',
+            title: `Emergency Alert (${event.severityEstimate})`,
+            detail: `${event.distanceMeters}m away • ETA ~${Math.max(1, Math.round(event.estimatedEtaSeconds / 60))} min`,
+          });
           setAlerts((prev) =>
             prev.some((a) => a.incidentId === event.incidentId)
               ? prev
@@ -113,11 +121,21 @@ export function AmbulanceView() {
           setAlerts((prev) =>
             prev.filter((a) => a.incidentId !== event.incidentId),
           );
+          pushToast({
+            kind: 'info',
+            title: 'Incident Claimed',
+            detail: 'Another ambulance took charge of this incident.',
+          });
           setNotice('Another ambulance took charge of an incoming incident.');
         } else if (
           event.type === 'incident.updated' &&
           activeClaim?.incidentId === event.incidentId
         ) {
+          pushToast({
+            kind: 'info',
+            title: 'Scene Details Updated',
+            detail: 'Bystander uploaded new info or media.',
+          });
           setActiveClaim((prev) =>
             prev ? { ...prev, incidentStatus: event.status } : prev,
           );
@@ -154,7 +172,8 @@ export function AmbulanceView() {
   }, [token, activeClaim, profile?.currentLocation]);
 
   const handleAccept = async (incidentId: string) => {
-    if (!token) return;
+    if (!token || acceptingId) return;
+    setAcceptingId(incidentId);
     setError(null);
     setNotice(null);
     try {
@@ -162,6 +181,11 @@ export function AmbulanceView() {
       setActiveClaim(claim);
       sessionStorage.setItem(ACTIVE_CLAIM_KEY, JSON.stringify(claim));
       setAlerts((prev) => prev.filter((a) => a.incidentId !== incidentId));
+      pushToast({
+        kind: 'success',
+        title: 'Dispatch Claimed',
+        detail: 'Exact crash location & bystander contact unlocked.',
+      });
       await refreshData();
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 409) {
@@ -170,6 +194,8 @@ export function AmbulanceView() {
       } else {
         setError(err instanceof Error ? err.message : 'Failed to accept incident');
       }
+    } finally {
+      setAcceptingId(null);
     }
   };
 
@@ -287,15 +313,26 @@ export function AmbulanceView() {
                     Incident {activeClaim.incidentId.slice(0, 8)}
                   </h2>
                 </div>
-                {activeClaim.bystanderPhone && (
+                <div className="flex flex-wrap gap-2">
                   <a
-                    href={`tel:${activeClaim.bystanderPhone}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white"
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${activeClaim.incidentLocation.latitude},${activeClaim.incidentLocation.longitude}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 dark:border-sky-700 dark:bg-sky-950/60 px-4 py-2 text-xs font-bold text-sky-800 dark:text-sky-200 hover:bg-sky-100"
                   >
-                    <Phone className="h-3.5 w-3.5" />
-                    Call Bystander ({activeClaim.bystanderPhone})
+                    <Navigation className="h-3.5 w-3.5" />
+                    Directions
                   </a>
-                )}
+                  {activeClaim.bystanderPhone && (
+                    <a
+                      href={`tel:${activeClaim.bystanderPhone}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      Call Bystander ({activeClaim.bystanderPhone})
+                    </a>
+                  )}
+                </div>
               </div>
 
               <MapView
@@ -342,16 +379,35 @@ export function AmbulanceView() {
               )}
 
               <div className="flex flex-wrap gap-2 pt-2">
-                {PROGRESSION_STEPS.map((step) => (
-                  <button
-                    key={step.status}
-                    type="button"
-                    onClick={() => void handleProgress(step.status)}
-                    className="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
-                  >
-                    {step.label}
-                  </button>
-                ))}
+                {PROGRESSION_STEPS.map((step, idx) => {
+                  const statusOrder: IncidentStatus[] = [
+                    'DISPATCHED',
+                    'EN_ROUTE',
+                    'ARRIVED_ON_SCENE',
+                    'TRANSPORTING',
+                    'RESOLVED',
+                  ];
+                  const curIdx = statusOrder.indexOf(activeClaim.incidentStatus);
+                  const isNext = idx === curIdx;
+                  const isDone = idx < curIdx;
+                  return (
+                    <button
+                      key={step.status}
+                      type="button"
+                      disabled={isDone}
+                      onClick={() => void handleProgress(step.status)}
+                      className={`rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${
+                        isNext
+                          ? 'bg-sky-600 text-white hover:bg-sky-500 shadow-xs'
+                          : isDone
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                            : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {isDone ? `✓ ${step.label}` : step.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -413,11 +469,14 @@ export function AmbulanceView() {
                 <div className="flex gap-3">
                   <button
                     type="button"
+                    disabled={acceptingId === a.incidentId}
                     onClick={() => void handleAccept(a.incidentId)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-500"
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-60"
                   >
                     <Check className="h-4 w-4" />
-                    Accept &amp; Claim Dispatch
+                    {acceptingId === a.incidentId
+                      ? 'Claiming Dispatch...'
+                      : 'Accept & Claim Dispatch'}
                   </button>
                 </div>
               </div>
