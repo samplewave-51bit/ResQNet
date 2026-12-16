@@ -71,10 +71,12 @@ export function registerIncidentRoutes(
     );
 
     const approximateLocation = getApproximateLocation(parsed.data.location);
+    const initiallyAlerted = new Set<string>();
     for (const candidate of [
       ...plan.ambulanceCandidates,
       ...plan.professionalCandidates,
     ]) {
+      initiallyAlerted.add(candidate.userId);
       wsHub.sendToUser(candidate.userId, {
         type: 'incident.alert',
         incidentId: incident.id,
@@ -87,6 +89,46 @@ export function registerIncidentRoutes(
         reportedAt: incident.reportedAt.toISOString(),
       });
     }
+
+    // Auto-escalate to Wave 1/2 responders if unaccepted after 15 seconds
+    setTimeout(() => {
+      void (async () => {
+        try {
+          const current = await store.getIncidentWithDetails(incident.id);
+          if (!current || current.incident.status !== 'ALERTING') return;
+          const latestResponders = await store.listAllocatableResponders();
+          const escalatedPlan = selectRespondersForIncident(
+            parsed.data.location,
+            latestResponders,
+            {
+              now: new Date(),
+              maxAmbulancesToAlert: 10,
+              maxProfessionalsToAlert: 10,
+              heartbeatThresholdMs: config.staleHeartbeatThresholdMs,
+            },
+          );
+          for (const candidate of [
+            ...escalatedPlan.ambulanceCandidates,
+            ...escalatedPlan.professionalCandidates,
+          ]) {
+            if (initiallyAlerted.has(candidate.userId)) continue;
+            wsHub.sendToUser(candidate.userId, {
+              type: 'incident.alert',
+              incidentId: incident.id,
+              gridId: incident.gridId,
+              approximateLocation,
+              severityEstimate: current.incident.severityEstimate,
+              distanceMeters: candidate.distanceMeters,
+              estimatedEtaSeconds: candidate.estimatedEtaSeconds,
+              wave: Math.max(1, candidate.wave),
+              reportedAt: current.incident.reportedAt.toISOString(),
+            });
+          }
+        } catch {
+          // Non-fatal escalation sweep
+        }
+      })();
+    }, 15_000).unref();
 
     await store.appendAuditLog({
       actorId: auth.kind === 'user' ? auth.userId : null,
