@@ -11,11 +11,14 @@ import {
   CheckCircle2,
   FolderOpen,
   HardDrive,
+  HeartHandshake,
+  History,
   MapPin,
   Phone,
+  Siren,
   X,
 } from 'lucide-react';
-import { api, ApiRequestError } from '../lib/api';
+import { api, ApiRequestError, type CitizenHistoryItem } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { useToast } from '../lib/toast-context';
 import { DispatchWsClient } from '../lib/ws';
@@ -55,6 +58,9 @@ interface ActiveBystanderIncident {
 export function BystanderView() {
   const { token, user } = useAuth();
   const { pushToast } = useToast();
+  const [subTab, setSubTab] = useState<'sos' | 'history'>('sos');
+  const [historyItems, setHistoryItems] = useState<CitizenHistoryItem[]>([]);
+  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
   const [coords, setCoords] = useState<Coordinates>({
     latitude: 12.9176,
     longitude: 77.6238,
@@ -172,16 +178,32 @@ export function BystanderView() {
     );
     ws.connect();
 
-    const timer = setInterval(() => {
-      setElapsedSec((prev) => prev + 1);
-    }, 1000);
-
     return () => {
       mounted = false;
-      clearInterval(timer);
       ws.close();
     };
   }, [activeIncident, token, pushToast]);
+
+  const isTerminal =
+    detail?.status === 'RESOLVED' ||
+    detail?.status === 'CANCELLED' ||
+    detail?.status === 'FALSE_ALARM';
+
+  useEffect(() => {
+    if (!activeIncident || isTerminal) return;
+    const timer = setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [activeIncident, isTerminal]);
+
+  useEffect(() => {
+    if (!token || subTab !== 'history') return;
+    void api
+      .getMyIncidentHistory(token)
+      .then((res) => setHistoryItems(res.items))
+      .catch(() => {});
+  }, [token, subTab]);
 
   const handleSos = async () => {
     setError(null);
@@ -375,6 +397,7 @@ export function BystanderView() {
     setActiveIncident(null);
     setDetail(null);
     setResponderLoc(null);
+    setElapsedSec(0);
     setUploadStatus(null);
     setChipsSaved(false);
     setDriveLink('');
@@ -382,6 +405,117 @@ export function BystanderView() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <button
+          type="button"
+          onClick={() => setSubTab('sos')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
+            subTab === 'sos'
+              ? 'bg-rose-600 text-white shadow-xs'
+              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Siren className="h-4 w-4" />
+          Active SOS
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('history')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
+            subTab === 'history'
+              ? 'bg-rose-600 text-white shadow-xs'
+              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800'
+          }`}
+        >
+          <History className="h-4 w-4" />
+          Case History
+        </button>
+      </div>
+
+      {subTab === 'history' ? (
+        <div className="rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-sm space-y-4">
+          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+            Your Reported SOS History
+          </h2>
+          {historyItems.length === 0 ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              No past SOS reports recorded for this account yet.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              {historyItems.map((item) => {
+                const isOpen = expandedHistoryId === item.id;
+                return (
+                  <div key={item.id} className="py-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">
+                          Case {item.id.slice(0, 8)} • {item.severityEstimate}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Reported: {new Date(item.reportedAt).toLocaleString()} • Grid {item.gridId}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800 px-3 py-0.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+                          {item.status}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedHistoryId(isOpen ? null : item.id)
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          {isOpen ? 'Hide Details' : 'View Details'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {isOpen && (
+                      <div className="rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/60 p-4 text-xs text-slate-700 dark:text-slate-300 space-y-2">
+                        <p>
+                          <strong>Coordinates:</strong> {item.location.latitude.toFixed(5)},{' '}
+                          {item.location.longitude.toFixed(5)}
+                        </p>
+                        <p>
+                          <strong>Timeline:</strong> Reported{' '}
+                          {new Date(item.reportedAt).toLocaleTimeString()}
+                          {item.dispatchedAt
+                            ? ` -> Dispatched ${new Date(item.dispatchedAt).toLocaleTimeString()}`
+                            : ''}
+                          {item.arrivedAt
+                            ? ` -> Arrived ${new Date(item.arrivedAt).toLocaleTimeString()}`
+                            : ''}
+                          {item.resolvedAt
+                            ? ` -> Resolved ${new Date(item.resolvedAt).toLocaleTimeString()}`
+                            : ''}
+                        </p>
+                        {item.assignedResponders.length > 0 && (
+                          <p>
+                            <strong>Responders:</strong>{' '}
+                            {item.assignedResponders
+                              .map((r) => `${r.name} (${r.assignmentRole})`)
+                              .join(', ')}
+                          </p>
+                        )}
+                        {item.optionalDetails && (
+                          <p>
+                            <strong>Scene Notes:</strong>{' '}
+                            {item.optionalDetails.landmarkDescription || 'No notes'} •{' '}
+                            Trapped: {item.optionalDetails.victimsTrapped ? 'Yes' : 'No'} •{' '}
+                            Fire/Leak: {item.optionalDetails.fireOrFuelLeak ? 'Yes' : 'No'}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-sm space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -487,7 +621,8 @@ export function BystanderView() {
                   Incident {activeIncident.incidentId.slice(0, 8)} • Grid {activeIncident.gridId} •{' '}
                   {activeIncident.alertedAmbulanceCount} ambulance(s) &amp;{' '}
                   {activeIncident.alertedProfessionalCount} practitioner(s) alerted •{' '}
-                  Elapsed {String(Math.floor(elapsedSec / 60)).padStart(2, '0')}:
+                  {isTerminal ? 'Final Time' : 'Elapsed'}{' '}
+                  {String(Math.floor(elapsedSec / 60)).padStart(2, '0')}:
                   {String(elapsedSec % 60).padStart(2, '0')}
                 </p>
               </div>
@@ -496,9 +631,49 @@ export function BystanderView() {
                 onClick={resetSos}
                 className="rounded-xl border border-emerald-300 bg-white px-3.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-slate-800"
               >
-                Report Another
+                {isTerminal ? 'Start New SOS' : 'Report Another'}
               </button>
             </div>
+
+            {detail?.status === 'RESOLVED' && (
+              <div
+                role="status"
+                className="rounded-2xl border-2 border-emerald-400 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/60 p-5 space-y-3"
+              >
+                <div className="flex items-start gap-3">
+                  <HeartHandshake className="h-6 w-6 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <div>
+                    <h3 className="text-base font-extrabold text-emerald-900 dark:text-emerald-200">
+                      Ambulance Reached the Hospital — Case Resolved
+                    </h3>
+                    <p className="mt-1 text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                      Thank you for acting fast and helping save a life! The victim has been
+                      safely handed over. You can review this case anytime in{' '}
+                      <strong>Case History</strong>.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={resetSos}
+                    className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+                  >
+                    Done — Register New SOS
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetSos();
+                      setSubTab('history');
+                    }}
+                    className="rounded-xl border border-emerald-300 bg-white px-4 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-300"
+                  >
+                    View in Case History
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* 4-Stage Visual Progress Stepper */}
             <div className="grid grid-cols-4 gap-2">
@@ -704,6 +879,7 @@ export function BystanderView() {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

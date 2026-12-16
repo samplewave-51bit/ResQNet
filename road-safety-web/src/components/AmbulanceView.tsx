@@ -68,6 +68,7 @@ export function AmbulanceView() {
   );
   const [activeDetail, setActiveDetail] = useState<IncidentDetailResponse | null>(null);
   const [history, setHistory] = useState<ResponderHistoryResponse | null>(null);
+  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -529,26 +530,69 @@ export function AmbulanceView() {
             <p className="text-sm text-slate-500 dark:text-slate-400">No assignments recorded yet.</p>
           ) : (
             <div className="divide-y divide-slate-200 dark:divide-slate-800">
-              {history.items.map((item) => (
-                <div
-                  key={item.assignmentId}
-                  className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm"
-                >
-                  <div>
-                    <p className="font-bold text-slate-900 dark:text-white">
-                      Incident {item.incidentId.slice(0, 8)} • {item.severityEstimate}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {item.location.latitude.toFixed(4)},{' '}
-                      {item.location.longitude.toFixed(4)} •{' '}
-                      {new Date(item.acceptedAt).toLocaleString()}
-                    </p>
+              {history.items.map((item) => {
+                const isOpen = expandedHistoryId === item.assignmentId;
+                return (
+                  <div key={item.assignmentId} className="py-3.5 space-y-2.5 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-slate-900 dark:text-white">
+                          Incident {item.incidentId.slice(0, 8)} • {item.severityEstimate}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {item.location.latitude.toFixed(4)},{' '}
+                          {item.location.longitude.toFixed(4)} •{' '}
+                          {new Date(item.acceptedAt).toLocaleString()}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-slate-100 border border-slate-200 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 px-3 py-0.5 text-xs font-bold text-slate-700">
+                          {item.incidentStatus}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedHistoryId(isOpen ? null : item.assignmentId)
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          {isOpen ? 'Hide Details' : 'View Details'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {isOpen && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/60 p-3.5 text-xs text-slate-700 dark:text-slate-300 space-y-1.5">
+                        <p>
+                          <strong>Grid:</strong> {item.gridId} •{' '}
+                          <strong>Coordinates:</strong> {item.location.latitude.toFixed(5)},{' '}
+                          {item.location.longitude.toFixed(5)}
+                        </p>
+                        <p>
+                          <strong>Timeline:</strong> Reported{' '}
+                          {new Date(item.reportedAt).toLocaleTimeString()} • Accepted{' '}
+                          {new Date(item.acceptedAt).toLocaleTimeString()}
+                          {item.arrivedAt
+                            ? ` • Arrived ${new Date(item.arrivedAt).toLocaleTimeString()}`
+                            : ''}
+                          {item.resolvedAt
+                            ? ` • Resolved ${new Date(item.resolvedAt).toLocaleTimeString()}`
+                            : ''}
+                        </p>
+                        {item.optionalDetails && (
+                          <p>
+                            <strong>Scene Details:</strong>{' '}
+                            {item.optionalDetails.landmarkDescription || 'No notes'} •{' '}
+                            Trapped: {item.optionalDetails.victimsTrapped ? 'Yes' : 'No'} •{' '}
+                            Unconscious: {item.optionalDetails.victimsUnconscious ? 'Yes' : 'No'} •{' '}
+                            Fire/Leak: {item.optionalDetails.fireOrFuelLeak ? 'Yes' : 'No'}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <span className="rounded-full bg-slate-100 border border-slate-200 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 px-3 py-0.5 text-xs font-bold text-slate-700">
-                    {item.incidentStatus}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

@@ -71,9 +71,45 @@ export interface ResponderHistoryResponse {
     incidentStatus: IncidentStatus;
     assignmentStatus: 'ACTIVE' | 'CANCELLED' | 'COMPLETED';
     severityEstimate: string;
+    optionalDetails?: {
+      vehicleCount?: number;
+      victimsTrapped?: boolean;
+      victimsUnconscious?: boolean;
+      fireOrFuelLeak?: boolean;
+      roadBlocked?: boolean;
+      landmarkDescription?: string;
+    } | null;
+    reportedAt: string;
+    dispatchedAt: string | null;
+    arrivedAt: string | null;
     acceptedAt: string;
     resolvedAt: string | null;
   }>;
+}
+
+export interface CitizenHistoryItem {
+  id: string;
+  status: IncidentStatus;
+  gridId: string;
+  location: { latitude: number; longitude: number };
+  severityEstimate: string;
+  optionalDetails?: {
+    vehicleCount?: number;
+    victimsTrapped?: boolean;
+    victimsUnconscious?: boolean;
+    fireOrFuelLeak?: boolean;
+    roadBlocked?: boolean;
+    landmarkDescription?: string;
+  } | null;
+  assignedResponders: Array<{
+    name: string;
+    assignmentRole: string;
+    vehicleNumber?: string;
+  }>;
+  reportedAt: string;
+  dispatchedAt: string | null;
+  arrivedAt: string | null;
+  resolvedAt: string | null;
 }
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '';
@@ -337,6 +373,15 @@ export const api = {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify({ status }),
+      },
+    );
+  },
+
+  getMyIncidentHistory(token: string) {
+    return requestJson<{ items: CitizenHistoryItem[] }>(
+      '/api/v1/incidents/my-history',
+      {
+        headers: { Authorization: `Bearer ${token}` },
       },
     );
   },
