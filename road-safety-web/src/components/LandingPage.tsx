@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { getHomePathForRole, useAuth } from '../lib/auth-context';
-import { HeroDispatchMap } from './HeroDispatchMap';
+import { IsometricCityDispatch } from './IsometricCityDispatch';
 
 const SIMULATION_STEPS = [
   {
@@ -179,9 +179,9 @@ export function LandingPage() {
             )}
           </div>
 
-          {/* Interactive Live H3 City Map Simulation */}
+          {/* Interactive Animated Isometric City Dispatch Scene */}
           <div className="lg:col-span-5 space-y-3">
-            <HeroDispatchMap
+            <IsometricCityDispatch
               activeStepIndex={simIndex}
               badge={activeSim.badge}
               eta={activeSim.eta}

@@ -12,12 +12,6 @@ vi.mock('../src/components/MapView', () => ({
   MapView: () => <div data-testid="mock-map">Map</div>,
 }));
 
-vi.mock('../src/components/HeroDispatchMap', () => ({
-  HeroDispatchMap: () => (
-    <div data-testid="mock-hero-map">Live H3 Grid Simulation</div>
-  ),
-}));
-
 class MockWebSocket {
   static OPEN = 1;
   readyState = 1;
@@ -70,7 +64,7 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
     expect(
       screen.getByText(/Saving crash victims in the/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Live H3 Grid Simulation/i)).toBeInTheDocument();
+    expect(screen.getByText(/Live City Dispatch/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Sign In \/ Google Login/i })).toBeInTheDocument();
 
     // Theme toggle switches to dark mode
