@@ -406,4 +406,33 @@ describe('road-safety-api End-to-End & Concurrency', () => {
     const usernameLogin = await login('doctor', 'Doctor@Care26!');
     expect(usernameLogin.user.role).toBe('PROFESSIONAL');
   });
+
+  it('scopes ResQBot assistant strictly to ResQNet and supports Ops practitioner list', async () => {
+    const inScope = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/assistant/chat',
+      payload: { message: 'What does Wave 0 mean?' },
+    });
+    expect(inScope.statusCode).toBe(200);
+    expect(inScope.json().inScope).toBe(true);
+    expect(inScope.json().reply).toContain('H3');
+
+    const offTopic = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/assistant/chat',
+      payload: { message: 'Tell me a joke about pizza and movies' },
+    });
+    expect(offTopic.statusCode).toBe(200);
+    expect(offTopic.json().inScope).toBe(false);
+    expect(offTopic.json().reply).toContain('strictly scoped to the ResQNet');
+
+    const admin = await login('+919900000001', 'OpsAdmin#2026!');
+    const opsList = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/ops/practitioners',
+      headers: { authorization: `Bearer ${admin.accessToken}` },
+    });
+    expect(opsList.statusCode).toBe(200);
+    expect(opsList.json().practitioners.length).toBeGreaterThanOrEqual(1);
+  });
 });

@@ -56,4 +56,33 @@ export function registerGridRoutes(
       grids,
     });
   });
+
+  app.get('/api/v1/ops/practitioners', async (request, reply) => {
+    const auth = extractAuthContext(request, config.jwtSecret);
+    if (auth.kind !== 'user' || auth.role !== 'ADMIN') {
+      return reply.status(auth.kind === 'user' ? 403 : 401).send({
+        error: {
+          code: auth.kind === 'user' ? 'FORBIDDEN' : 'UNAUTHORIZED',
+          message: 'Admin access required',
+        },
+      });
+    }
+
+    const responders = await store.listAllResponders();
+    const practitioners = responders
+      .filter(({ responder }) => responder.responderType === 'PROFESSIONAL')
+      .map(({ user, responder }) => ({
+        userId: user.id,
+        name: user.name,
+        phone: user.phone,
+        medicalSpecialty: responder.medicalSpecialty ?? null,
+        licenseOrCertId: responder.licenseOrCertId,
+        licenseDocumentName: responder.licenseDocumentName ?? null,
+        licenseReviewStatus: responder.licenseReviewStatus ?? 'VERIFIED',
+        licenseRejectionReason: responder.licenseRejectionReason ?? null,
+        verificationStatus: responder.verificationStatus,
+      }));
+
+    return reply.send({ practitioners });
+  });
 }

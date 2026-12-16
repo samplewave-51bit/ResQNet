@@ -5,6 +5,7 @@ import websocket from '@fastify/websocket';
 import { Pool } from 'pg';
 import { loadConfig, type AppConfig } from './config.js';
 import { createMediaSigner } from './media.js';
+import { registerAssistantRoutes } from './routes/assistant.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerGridRoutes } from './routes/grids.js';
 import { registerIncidentRoutes } from './routes/incidents.js';
@@ -75,6 +76,7 @@ export async function buildApp(
     });
   });
 
+  registerAssistantRoutes(app, { store, config });
   registerAuthRoutes(app, { store, config });
   registerIncidentRoutes(app, { store, config, wsHub, mediaSigner });
   registerResponderRoutes(app, { store, config, wsHub });
