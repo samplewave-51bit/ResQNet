@@ -437,6 +437,100 @@ export function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* Enterprise Footer */}
+      <footer className="rounded-3xl bg-slate-900 text-slate-300 dark:bg-slate-950 dark:border dark:border-slate-800 px-8 py-12 shadow-sm">
+        <div className="grid gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-4 space-y-4">
+            <div className="inline-flex items-center gap-2.5 rounded-xl bg-white px-3.5 py-2 text-slate-900 shadow-xs">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-600 text-white">
+                <Siren className="h-4 w-4" />
+              </div>
+              <div>
+                <span className="text-sm font-extrabold tracking-tight text-slate-900">
+                  ResQNet
+                </span>
+                <span className="block text-[10px] font-bold text-rose-600 leading-none">
+                  Instant Help
+                </span>
+              </div>
+            </div>
+            <p className="text-xs text-slate-400 leading-relaxed max-w-xs">
+              Real-time emergency road-accident response platform — connecting
+              crash victims with ambulances and verified medical practitioners
+              in the Golden Hour.
+            </p>
+            <div className="flex items-center gap-2 pt-1">
+              <a
+                href="https://github.com/samplewave-51bit/ResQNet"
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors"
+              >
+                GitHub
+              </a>
+              <Link
+                to="/login"
+                className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors"
+              >
+                Portal
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-8 grid gap-8 sm:grid-cols-3 text-xs">
+            <div className="space-y-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Solutions
+              </p>
+              <ul className="space-y-2 text-slate-300">
+                <li><Link to="/login" className="hover:text-white transition-colors">1-Tap Citizen SOS</Link></li>
+                <li><Link to="/login" className="hover:text-white transition-colors">Wave 0–2 Grid Dispatch</Link></li>
+                <li><Link to="/login" className="hover:text-white transition-colors">Atomic Ambulance Lock</Link></li>
+                <li><Link to="/login" className="hover:text-white transition-colors">Practitioner Continuum</Link></li>
+                <li><Link to="/login" className="hover:text-white transition-colors">H3 Grid Readiness</Link></li>
+                <li><Link to="/login" className="hover:text-white transition-colors">Scene Media &amp; Drive</Link></li>
+              </ul>
+            </div>
+
+            <div className="space-y-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Sectors
+              </p>
+              <ul className="space-y-2 text-slate-300">
+                <li><Link to="/register" className="hover:text-white transition-colors">Ambulance &amp; EMS</Link></li>
+                <li><Link to="/register" className="hover:text-white transition-colors">Trauma Doctors &amp; Nurses</Link></li>
+                <li><Link to="/login" className="hover:text-white transition-colors">Highway &amp; Corridor Ops</Link></li>
+                <li><Link to="/register" className="hover:text-white transition-colors">Community First-Aiders</Link></li>
+              </ul>
+            </div>
+
+            <div className="space-y-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Platform
+              </p>
+              <ul className="space-y-2 text-slate-300">
+                <li><Link to="/login" className="hover:text-white transition-colors">Sign In / Google OIDC</Link></li>
+                <li><Link to="/register" className="hover:text-white transition-colors">Create Account</Link></li>
+                <li><a href="tel:108" className="hover:text-white transition-colors">108 Ambulance Helpline</a></li>
+                <li><a href="tel:112" className="hover:text-white transition-colors">112 National Emergency</a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-10 pt-6 border-t border-slate-800 flex flex-wrap items-center justify-between gap-4 text-[11px] text-slate-400">
+          <p>&copy; 2026 ResQNet Platform. All rights reserved.</p>
+          <div className="flex flex-wrap items-center gap-5">
+            <span>Privacy Masking</span>
+            <span>RBAC Protected</span>
+            <span>WCAG Accessible</span>
+            <span className="rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-slate-200 font-medium">
+              India (Pan-India H3)
+            </span>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
