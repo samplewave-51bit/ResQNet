@@ -165,12 +165,12 @@ export function LoginPage() {
 
   return (
     <div className="mx-auto max-w-md py-8 space-y-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm space-y-5">
+      <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-7 shadow-sm space-y-5">
         <div className="text-center">
-          <h1 className="text-2xl font-extrabold text-slate-900">
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
             Sign in to ResQNet
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Access your citizen, ambulance, or medical practitioner workspace
           </p>
         </div>
@@ -367,12 +367,12 @@ export function RegisterPage() {
 
   return (
     <div className="mx-auto max-w-lg py-8">
-      <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm space-y-5">
+      <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-7 shadow-sm space-y-5">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
             Create your ResQNet account
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Register with Google or fill in your details below.
           </p>
         </div>

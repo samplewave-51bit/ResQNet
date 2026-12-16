@@ -5,6 +5,7 @@ import {
   type Coordinates,
   type GridCoverageItem,
 } from '@samplewave-51bit/dispatch-core';
+import { useTheme } from '../lib/theme-context';
 
 interface MapViewProps {
   center?: Coordinates;
@@ -23,8 +24,10 @@ export function MapView({
   onPickLocation,
   heightClassName = 'h-72',
 }: MapViewProps) {
+  const { theme } = useTheme();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
 
   useEffect(() => {
@@ -35,20 +38,41 @@ export function MapView({
       13,
     );
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const tileUrl =
+      theme === 'dark'
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const tile = L.tileLayer(tileUrl, {
       attribution: '&copy; OpenStreetMap contributors',
     }).addTo(map);
 
     const group = L.layerGroup().addTo(map);
     mapRef.current = map;
+    tileLayerRef.current = tile;
     layerGroupRef.current = group;
 
     return () => {
       map.remove();
       mapRef.current = null;
+      tileLayerRef.current = null;
       layerGroupRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+    const tileUrl =
+      theme === 'dark'
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    tileLayerRef.current = L.tileLayer(tileUrl, {
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
+  }, [theme]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -113,7 +137,7 @@ export function MapView({
   return (
     <div
       ref={containerRef}
-      className={`w-full rounded-2xl border border-slate-200 bg-slate-100 shadow-xs overflow-hidden ${heightClassName}`}
+      className={`w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 shadow-xs overflow-hidden ${heightClassName}`}
       aria-label="Interactive emergency map"
     />
   );
