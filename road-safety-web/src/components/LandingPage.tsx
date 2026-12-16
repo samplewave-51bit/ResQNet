@@ -10,14 +10,13 @@ import {
   Layers,
   Lock,
   MapPin,
-  Radio,
   ShieldCheck,
   Siren,
   Stethoscope,
-  Zap,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { getHomePathForRole, useAuth } from '../lib/auth-context';
+import { IsometricDispatchScene } from './IsometricDispatchScene';
 
 const SIMULATION_STEPS = [
   {
@@ -180,36 +179,15 @@ export function LandingPage() {
             )}
           </div>
 
-          {/* Interactive Live Dispatch Simulator */}
-          <div className="lg:col-span-5">
-            <div className="rounded-2xl border border-slate-200 bg-white/95 p-5 shadow-md dark:border-slate-700 dark:bg-slate-950/90 space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-                  <Radio className="h-4 w-4 text-rose-500 animate-pulse" />
-                  Live Dispatch Simulation
-                </span>
-                <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  {activeSim.eta}
-                </span>
-              </div>
-
-              <div className="relative flex h-32 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-                <div className="absolute h-16 w-16 rounded-full border-2 border-rose-400/50 animate-radar" />
-                <div
-                  className="absolute h-24 w-24 rounded-full border border-sky-400/40 animate-radar"
-                  style={{ animationDelay: '0.7s' }}
-                />
-                <div className="relative z-10 flex flex-col items-center gap-1">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-600 text-white shadow-md">
-                    <Zap className="h-5 w-5" />
-                  </div>
-                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                    {activeSim.badge}
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-900">
+          {/* Interactive Isometric City Dispatch Simulation */}
+          <div className="lg:col-span-5 space-y-3">
+            <IsometricDispatchScene
+              activeStepIndex={simIndex}
+              badge={activeSim.badge}
+              eta={activeSim.eta}
+            />
+            <div className="rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/90 space-y-3">
+              <div>
                 <p className="text-sm font-bold text-slate-900 dark:text-white">
                   {activeSim.title}
                 </p>
@@ -217,7 +195,6 @@ export function LandingPage() {
                   {activeSim.detail}
                 </p>
               </div>
-
               <div className="grid grid-cols-4 gap-1.5">
                 {SIMULATION_STEPS.map((s, idx) => (
                   <button

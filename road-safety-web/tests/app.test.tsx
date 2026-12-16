@@ -64,7 +64,7 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
     expect(
       screen.getByText(/Saving crash victims in the/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Live Dispatch Simulation/i)).toBeInTheDocument();
+    expect(screen.getByText(/Live Dispatch Grid/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Sign In \/ Google Login/i })).toBeInTheDocument();
 
     // Theme toggle switches to dark mode
