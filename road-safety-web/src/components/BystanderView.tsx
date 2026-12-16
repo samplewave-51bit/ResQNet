@@ -655,6 +655,40 @@ export function BystanderView() {
                 </div>
               )}
             </div>
+
+            {/* Emergency Quick-Dial & Waiting First-Aid Guide */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-4 space-y-2.5">
+                <p className="text-xs font-bold text-slate-900 dark:text-white">
+                  Direct Emergency Helplines
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href="tel:108"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-300"
+                  >
+                    <Phone className="h-3.5 w-3.5" /> 108 Ambulance
+                  </a>
+                  <a
+                    href="tel:112"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 border border-sky-200 px-3 py-1.5 text-xs font-bold text-sky-700 dark:bg-sky-950/60 dark:border-sky-800 dark:text-sky-300"
+                  >
+                    <Phone className="h-3.5 w-3.5" /> 112 National SOS
+                  </a>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-4 space-y-1.5">
+                <p className="text-xs font-bold text-slate-900 dark:text-white">
+                  While Waiting for Rescue
+                </p>
+                <ul className="text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
+                  <li>• Keep traffic clear &amp; turn on vehicle hazard lights.</li>
+                  <li>• Do not move neck/spine unless fire or fuel leak exists.</li>
+                  <li>• Apply firm cloth pressure to control heavy bleeding.</li>
+                </ul>
+              </div>
+            </div>
           </div>
         )}
       </div>

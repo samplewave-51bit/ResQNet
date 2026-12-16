@@ -251,7 +251,7 @@ export function LandingPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-3 hover:-translate-y-0.5 transition-transform">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
               <Stethoscope className="h-5 w-5" />
             </div>
@@ -263,6 +263,48 @@ export function LandingPage() {
               nearby crash alerts, accept or ignore cases, and access full
               bystander media.
             </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Golden Hour Impact Comparison */}
+      <section className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+              Why ResQNet Wins the Golden Hour
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Built for high-density Indian corridors with zero manual call-center bottlenecks.
+            </p>
+          </div>
+          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300">
+            5x Faster Dispatch
+          </span>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-950/60 space-y-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Traditional Emergency Calls
+            </p>
+            <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+              <li>• 4–8 min spent explaining landmark &amp; location on phone</li>
+              <li>• Sequential dispatcher phone calls to ambulance drivers</li>
+              <li>• No nearby doctor/nurse first-aid alert before ambulance arrives</li>
+              <li>• No proactive monitoring of understaffed highway zones</li>
+            </ul>
+          </div>
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5 dark:border-emerald-800 dark:bg-emerald-950/30 space-y-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              ResQNet Automated Grid Dispatch
+            </p>
+            <ul className="space-y-1.5 text-xs text-slate-800 dark:text-slate-200 font-medium">
+              <li>• &lt; 2s 1-tap SOS with exact GPS &amp; H3 cell resolution</li>
+              <li>• Simultaneous Wave 0 broadcast + atomic single-unit lock</li>
+              <li>• Nearby verified doctors/nurses alerted for immediate first aid</li>
+              <li>• Live min-2 ambulance readiness per hotspot corridor</li>
+            </ul>
           </div>
         </div>
       </section>
