@@ -405,6 +405,12 @@ export class MemoryDispatchStore implements DispatchStore {
       );
   }
 
+  async listCitizenIncidents(userId: string) {
+    return Array.from(this.incidents.values())
+      .filter((i) => i.bystanderUserId === userId)
+      .sort((a, b) => b.reportedAt.getTime() - a.reportedAt.getTime());
+  }
+
   async listOpenAlertingIncidents() {
     return Array.from(this.incidents.values())
       .filter((i) => i.status === 'ALERTING' || i.status === 'DISPATCHED')

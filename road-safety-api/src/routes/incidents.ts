@@ -29,6 +29,41 @@ export function registerIncidentRoutes(
 ): void {
   const { store, config, wsHub, mediaSigner } = deps;
 
+  app.get('/api/v1/incidents/my-history', async (request, reply) => {
+    const auth = extractAuthContext(request, config.jwtSecret);
+    if (auth.kind !== 'user') {
+      return reply.status(401).send({
+        error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
+      });
+    }
+
+    const incidents = await store.listCitizenIncidents(auth.userId);
+    const items = await Promise.all(
+      incidents.map(async (inc) => {
+        const details = await store.getIncidentWithDetails(inc.id);
+        return {
+          id: inc.id,
+          status: inc.status,
+          gridId: inc.gridId,
+          location: inc.location,
+          severityEstimate: inc.severityEstimate,
+          optionalDetails: inc.optionalDetails,
+          assignedResponders: (details?.assignments ?? []).map((a) => ({
+            name: a.user.name,
+            assignmentRole: a.assignment.assignmentRole,
+            vehicleNumber: a.responder.vehicleNumber ?? undefined,
+          })),
+          reportedAt: inc.reportedAt.toISOString(),
+          dispatchedAt: inc.dispatchedAt?.toISOString() ?? null,
+          arrivedAt: inc.arrivedAt?.toISOString() ?? null,
+          resolvedAt: inc.resolvedAt?.toISOString() ?? null,
+        };
+      }),
+    );
+
+    return reply.send({ items });
+  });
+
   app.post('/api/v1/incidents', async (request, reply) => {
     const parsed = CreateIncidentRequestSchema.safeParse(request.body);
     if (!parsed.success) {

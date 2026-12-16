@@ -218,6 +218,32 @@ export class PgDispatchStore implements DispatchStore {
     }));
   }
 
+  async listCitizenIncidents(userId: string) {
+    const res = await this.pool.query(
+      `SELECT *, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
+       FROM incidents WHERE bystander_user_id = $1
+       ORDER BY reported_at DESC`,
+      [userId],
+    );
+    return res.rows.map((row) => ({
+      id: row.id,
+      bystanderUserId: row.bystander_user_id,
+      bystanderSessionHash: row.bystander_session_hash,
+      bystanderPhoneTemp: row.bystander_phone_temp,
+      location: { latitude: row.lat, longitude: row.lng },
+      gridId: row.grid_id,
+      status: row.status,
+      severityEstimate: row.severity_estimate,
+      optionalDetails: row.optional_details,
+      assignedAmbulanceId: row.assigned_ambulance_id,
+      version: row.version,
+      reportedAt: new Date(row.reported_at),
+      dispatchedAt: row.dispatched_at ? new Date(row.dispatched_at) : null,
+      arrivedAt: row.arrived_at ? new Date(row.arrived_at) : null,
+      resolvedAt: row.resolved_at ? new Date(row.resolved_at) : null,
+    }));
+  }
+
   async listOpenAlertingIncidents() {
     const res = await this.pool.query(
       `SELECT *, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng

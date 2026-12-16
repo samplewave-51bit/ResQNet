@@ -176,6 +176,8 @@ export interface DispatchStore {
     }>
   >;
 
+  listCitizenIncidents(userId: string): Promise<StoredIncident[]>;
+
   listOpenAlertingIncidents(): Promise<StoredIncident[]>;
 
   findUserById(id: string): Promise<{
