@@ -8,6 +8,7 @@ import { Navbar } from './components/Navbar';
 import { OpsDashboardView } from './components/OpsDashboardView';
 import { PractitionerView } from './components/PractitionerView';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { ResQBot } from './components/ResQBot';
 import { AuthProvider } from './lib/auth-context';
 import { ThemeProvider } from './lib/theme-context';
 import { ToastProvider } from './lib/toast-context';
@@ -64,6 +65,7 @@ export function AppRoutes() {
           </Routes>
         </ErrorBoundary>
       </main>
+      <ResQBot />
     </div>
   );
 }

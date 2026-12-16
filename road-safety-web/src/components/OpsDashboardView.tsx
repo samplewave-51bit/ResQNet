@@ -3,15 +3,27 @@ import {
   BENGALURU_DEFAULT_CENTER,
   type GridCoverageResponse,
 } from '@samplewave-51bit/dispatch-core';
-import { Activity, AlertOctagon, RefreshCw } from 'lucide-react';
-import { api } from '../lib/api';
+import { Activity, AlertOctagon, Check, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { api, type LicenseReviewStatus, type MedicalSpecialty } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { DispatchWsClient } from '../lib/ws';
 import { MapView } from './MapView';
 
+interface OpsPractitioner {
+  userId: string;
+  name: string;
+  phone: string;
+  medicalSpecialty: MedicalSpecialty | null;
+  licenseOrCertId: string;
+  licenseDocumentName: string | null;
+  licenseReviewStatus: LicenseReviewStatus;
+  licenseRejectionReason: string | null;
+}
+
 export function OpsDashboardView() {
   const { token } = useAuth();
   const [coverage, setCoverage] = useState<GridCoverageResponse | null>(null);
+  const [practitioners, setPractitioners] = useState<OpsPractitioner[]>([]);
   const [liveAlert, setLiveAlert] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,8 +31,12 @@ export function OpsDashboardView() {
     if (!token) return;
     setError(null);
     try {
-      const res = await api.getGridCoverage(token);
-      setCoverage(res);
+      const [cov, pracRes] = await Promise.all([
+        api.getGridCoverage(token),
+        api.getOpsPractitioners(token).catch(() => ({ practitioners: [] })),
+      ]);
+      setCoverage(cov);
+      setPractitioners(pracRes.practitioners ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load grid coverage');
     }
@@ -50,6 +66,28 @@ export function OpsDashboardView() {
     return () => ws.close();
   }, [token, loadCoverage]);
 
+  const handleReview = async (userId: string, approved: boolean) => {
+    if (!token) return;
+    try {
+      await api.reviewPractitionerLicense(
+        token,
+        userId,
+        approved,
+        approved
+          ? undefined
+          : 'License did not match selected clinical role. Please update your role or re-upload.',
+      );
+      await loadCoverage();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update license review');
+    }
+  };
+
+  const totalAvailable =
+    coverage?.grids.reduce((sum, g) => sum + g.availableAmbulances, 0) ?? 0;
+  const readyGrids =
+    coverage?.grids.filter((g) => !g.isUnderstaffed).length ?? 0;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-5 shadow-xs">
@@ -77,8 +115,38 @@ export function OpsDashboardView() {
         </button>
       </div>
 
+      {/* KPI Summary Cards */}
+      {coverage && (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-4 shadow-xs">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Ready Corridors
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
+              {readyGrids} / {coverage.grids.length}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-4 shadow-xs">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Understaffed Alerts
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-rose-600 dark:text-rose-400">
+              {coverage.totalUnderstaffedGrids}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-4 shadow-xs">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Available Ambulances in Zones
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-sky-600 dark:text-sky-400">
+              {totalAvailable}
+            </p>
+          </div>
+        </div>
+      )}
+
       {error && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200 px-4 py-3 text-sm text-rose-700">
           {error}
         </div>
       )}
@@ -86,7 +154,7 @@ export function OpsDashboardView() {
       {liveAlert && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+          className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200 px-4 py-3 text-sm font-medium text-rose-800"
         >
           <AlertOctagon className="h-5 w-5 text-rose-600 shrink-0" />
           {liveAlert}
@@ -129,8 +197,8 @@ export function OpsDashboardView() {
                       <span
                         className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                           g.isUnderstaffed
-                            ? 'bg-rose-50 text-rose-700 border-rose-200'
-                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
                         }`}
                       >
                         {g.isUnderstaffed
@@ -138,7 +206,7 @@ export function OpsDashboardView() {
                           : 'READY'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
+                    <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                       DISPATCHED: {g.statusBreakdown.DISPATCHED} • BREAK:{' '}
                       {g.statusBreakdown.ON_BREAK} • MAINT:{' '}
                       {g.statusBreakdown.MAINTENANCE}
@@ -149,6 +217,57 @@ export function OpsDashboardView() {
             </table>
           </div>
         </>
+      )}
+
+      {/* Practitioner License Verification Panel */}
+      {practitioners.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-5 shadow-xs space-y-4">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              Medical Practitioner License Verification
+            </h2>
+          </div>
+          <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            {practitioners.map((p) => (
+              <div
+                key={p.userId}
+                className="py-3 flex flex-wrap items-center justify-between gap-3 text-sm"
+              >
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-white">
+                    {p.name} •{' '}
+                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      {p.medicalSpecialty ?? 'UNSPECIFIED'}
+                    </span>
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    License: {p.licenseOrCertId} • Status:{' '}
+                    <strong>{p.licenseReviewStatus}</strong>
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleReview(p.userId, true)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleReview(p.userId, false)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );

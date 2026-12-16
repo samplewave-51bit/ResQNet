@@ -346,4 +346,50 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` },
     });
   },
+
+  getOpsPractitioners(token: string) {
+    return requestJson<{
+      practitioners: Array<{
+        userId: string;
+        name: string;
+        phone: string;
+        medicalSpecialty: MedicalSpecialty | null;
+        licenseOrCertId: string;
+        licenseDocumentName: string | null;
+        licenseReviewStatus: LicenseReviewStatus;
+        licenseRejectionReason: string | null;
+      }>;
+    }>('/api/v1/ops/practitioners', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
+
+  reviewPractitionerLicense(
+    token: string,
+    userId: string,
+    approved: boolean,
+    reason?: string,
+  ) {
+    return requestJson<{
+      userId: string;
+      licenseReviewStatus: LicenseReviewStatus;
+    }>(`/api/v1/responders/${userId}/review-license`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ approved, reason }),
+    });
+  },
+
+  askAssistant(message: string, token?: string | null) {
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return requestJson<{ reply: string; inScope: boolean }>(
+      '/api/v1/assistant/chat',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ message }),
+      },
+    );
+  },
 };

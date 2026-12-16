@@ -263,4 +263,32 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
       });
     }
   });
+
+  it('opens ResQBot assistant and answers ResQNet-scoped questions', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/api/v1/assistant/chat')) {
+        return new Response(
+          JSON.stringify({
+            reply: 'ResQNet uses H3 resolution-8 hexagonal grids.',
+            inScope: true,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({ monitoredGrids: 5, availableResponders: 4, totalResponders: 4 }),
+        { status: 200 },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderWithRoute('/');
+    fireEvent.click(screen.getByRole('button', { name: /Open ResQBot assistant/i }));
+    expect(screen.getByRole('dialog', { name: /ResQBot Assistant/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /What does Wave 0 mean\?/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/H3 resolution-8 hexagonal grids/i)).toBeInTheDocument();
+    });
+  });
 });
