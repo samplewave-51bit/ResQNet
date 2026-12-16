@@ -22,9 +22,12 @@ import {
   type ExtendedResponderProfile,
   type MedicalSpecialty,
 } from '../lib/api';
+import { playEmergencyAlertChime } from '../lib/audio';
 import { useAuth } from '../lib/auth-context';
 import { DispatchWsClient } from '../lib/ws';
 import { MapView } from './MapView';
+
+const ACTIVE_PRACTITIONER_KEY = 'resqnet_practitioner_active_claim';
 
 type IncidentAlertEvent = Extract<WsServerEvent, { type: 'incident.alert' }>;
 type SubTab = 'cases' | 'active' | 'license';
@@ -42,7 +45,16 @@ export function PractitionerView() {
   const [profile, setProfile] = useState<ExtendedResponderProfile | null>(null);
   const [alerts, setAlerts] = useState<IncidentAlertEvent[]>([]);
   const [ignoredIds, setIgnoredIds] = useState<Set<string>>(new Set());
-  const [activeClaim, setActiveClaim] = useState<AcceptIncidentResponse | null>(null);
+  const [activeClaim, setActiveClaim] = useState<AcceptIncidentResponse | null>(
+    () => {
+      try {
+        const saved = sessionStorage.getItem(ACTIVE_PRACTITIONER_KEY);
+        return saved ? (JSON.parse(saved) as AcceptIncidentResponse) : null;
+      } catch {
+        return null;
+      }
+    },
+  );
   const [activeDetail, setActiveDetail] = useState<IncidentDetailResponse | null>(null);
 
   const [specialty, setSpecialty] = useState<MedicalSpecialty>('PRIMARY_DOCTOR');
@@ -86,6 +98,7 @@ export function PractitionerView() {
       token,
       (event) => {
         if (event.type === 'incident.alert') {
+          playEmergencyAlertChime();
           setAlerts((prev) =>
             prev.some((a) => a.incidentId === event.incidentId)
               ? prev
@@ -122,6 +135,7 @@ export function PractitionerView() {
     try {
       const claim = await api.acceptIncident(incidentId, token);
       setActiveClaim(claim);
+      sessionStorage.setItem(ACTIVE_PRACTITIONER_KEY, JSON.stringify(claim));
       setAlerts((prev) => prev.filter((a) => a.incidentId !== incidentId));
       setSubTab('active');
     } catch (err) {
@@ -143,10 +157,13 @@ export function PractitionerView() {
         nextStatus,
         token,
       );
-      setActiveClaim((prev) =>
-        prev ? { ...prev, incidentStatus: res.status } : prev,
-      );
+      setActiveClaim((prev) => {
+        const updated = prev ? { ...prev, incidentStatus: res.status } : prev;
+        if (updated) sessionStorage.setItem(ACTIVE_PRACTITIONER_KEY, JSON.stringify(updated));
+        return updated;
+      });
       if (res.status === 'RESOLVED') {
+        sessionStorage.removeItem(ACTIVE_PRACTITIONER_KEY);
         setActiveClaim(null);
         setActiveDetail(null);
         setSubTab('cases');
@@ -181,16 +198,16 @@ export function PractitionerView() {
   return (
     <div className="space-y-6">
       {/* Continuum Header */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
             <Stethoscope className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-lg font-extrabold text-slate-900">
+            <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
               {profile?.name ?? 'Medical Practitioner Continuum'}
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Role:{' '}
               <strong>
                 {profile?.medicalSpecialty
@@ -204,8 +221,8 @@ export function PractitionerView() {
         <span
           className={`rounded-full border px-3.5 py-1 text-xs font-bold ${
             profile?.licenseReviewStatus === 'REJECTED'
-              ? 'bg-rose-50 text-rose-700 border-rose-200'
-              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+              : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
           }`}
         >
           License: {profile?.licenseReviewStatus ?? 'VERIFIED'}

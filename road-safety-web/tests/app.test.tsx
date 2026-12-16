@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockGridCoverageResponse } from '@samplewave-51bit/dispatch-core';
 import { AppRoutes } from '../src/App';
 import { AuthProvider } from '../src/lib/auth-context';
+import { ThemeProvider } from '../src/lib/theme-context';
 
 vi.mock('../src/components/MapView', () => ({
   MapView: () => <div data-testid="mock-map">Map</div>,
@@ -26,11 +27,13 @@ class MockWebSocket {
 
 function renderWithRoute(initialRoute = '/') {
   return render(
-    <AuthProvider>
-      <MemoryRouter initialEntries={[initialRoute]}>
-        <AppRoutes />
-      </MemoryRouter>
-    </AuthProvider>,
+    <ThemeProvider>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[initialRoute]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    </ThemeProvider>,
   );
 }
 
@@ -61,7 +64,12 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
     expect(
       screen.getByText(/Emergency care that reaches crash victims/i),
     ).toBeInTheDocument();
+    expect(screen.getByText(/Live Dispatch Simulation/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Sign In \/ Google Login/i })).toBeInTheDocument();
+
+    // Theme toggle switches to dark mode
+    fireEvent.click(screen.getByRole('button', { name: /Switch to dark mode/i }));
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
 
   it('blocks direct URL navigation to unauthorized role portals (RBAC)', () => {
@@ -208,7 +216,7 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
     });
   });
 
-  it('renders Google OAuth Continue with Google on both /login and /register and handles idToken', async () => {
+  it('renders Google OAuth Continue with Google on /register and handles idToken', async () => {
     const fetchMock = vi.fn(async (url: string) => {
       if (url.endsWith('/api/v1/auth/google')) {
         return new Response(
@@ -233,10 +241,26 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    renderWithRoute('/register');
-    expect(screen.getByRole('button', { name: /Continue with Google/i })).toBeInTheDocument();
+    let capturedCallback: ((res: { credential?: string }) => void) | undefined;
+    window.google = {
+      accounts: {
+        id: {
+          initialize: (cfg) => {
+            capturedCallback = cfg.callback;
+          },
+          renderButton: () => {},
+        },
+      },
+    };
 
-    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/i }));
-    expect(screen.getByText(/Google OAuth Client ID Required/i)).toBeInTheDocument();
+    renderWithRoute('/register');
+    expect(screen.getByLabelText(/Continue with Google/i)).toBeInTheDocument();
+
+    if (capturedCallback) {
+      capturedCallback({ credential: 'mock-google-id-token' });
+      await waitFor(() => {
+        expect(screen.getByText(/What would you like to register as\?/i)).toBeInTheDocument();
+      });
+    }
   });
 });

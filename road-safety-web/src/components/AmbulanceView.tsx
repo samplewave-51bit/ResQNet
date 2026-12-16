@@ -23,9 +23,12 @@ import {
   type ExtendedResponderProfile,
   type ResponderHistoryResponse,
 } from '../lib/api';
+import { playEmergencyAlertChime } from '../lib/audio';
 import { useAuth } from '../lib/auth-context';
 import { DispatchWsClient } from '../lib/ws';
 import { MapView } from './MapView';
+
+const ACTIVE_CLAIM_KEY = 'resqnet_ambulance_active_claim';
 
 type IncidentAlertEvent = Extract<WsServerEvent, { type: 'incident.alert' }>;
 type SubTab = 'dispatch' | 'status' | 'history';
@@ -50,7 +53,16 @@ export function AmbulanceView() {
   const [subTab, setSubTab] = useState<SubTab>('dispatch');
   const [profile, setProfile] = useState<ExtendedResponderProfile | null>(null);
   const [alerts, setAlerts] = useState<IncidentAlertEvent[]>([]);
-  const [activeClaim, setActiveClaim] = useState<AcceptIncidentResponse | null>(null);
+  const [activeClaim, setActiveClaim] = useState<AcceptIncidentResponse | null>(
+    () => {
+      try {
+        const saved = sessionStorage.getItem(ACTIVE_CLAIM_KEY);
+        return saved ? (JSON.parse(saved) as AcceptIncidentResponse) : null;
+      } catch {
+        return null;
+      }
+    },
+  );
   const [activeDetail, setActiveDetail] = useState<IncidentDetailResponse | null>(null);
   const [history, setHistory] = useState<ResponderHistoryResponse | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -90,6 +102,7 @@ export function AmbulanceView() {
       token,
       (event) => {
         if (event.type === 'incident.alert') {
+          playEmergencyAlertChime();
           setAlerts((prev) =>
             prev.some((a) => a.incidentId === event.incidentId)
               ? prev
@@ -147,6 +160,7 @@ export function AmbulanceView() {
     try {
       const claim = await api.acceptIncident(incidentId, token);
       setActiveClaim(claim);
+      sessionStorage.setItem(ACTIVE_CLAIM_KEY, JSON.stringify(claim));
       setAlerts((prev) => prev.filter((a) => a.incidentId !== incidentId));
       await refreshData();
     } catch (err) {
@@ -182,10 +196,13 @@ export function AmbulanceView() {
         nextStatus,
         token,
       );
-      setActiveClaim((prev) =>
-        prev ? { ...prev, incidentStatus: res.status } : prev,
-      );
+      setActiveClaim((prev) => {
+        const updated = prev ? { ...prev, incidentStatus: res.status } : prev;
+        if (updated) sessionStorage.setItem(ACTIVE_CLAIM_KEY, JSON.stringify(updated));
+        return updated;
+      });
       if (res.status === 'RESOLVED') {
+        sessionStorage.removeItem(ACTIVE_CLAIM_KEY);
         setActiveClaim(null);
         setActiveDetail(null);
         setNotice('Case resolved — ambulance status automatically set to RETURNING.');
@@ -199,29 +216,29 @@ export function AmbulanceView() {
   return (
     <div className="space-y-6">
       {/* Header Summary Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400">
             <Ambulance className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-lg font-extrabold text-slate-900">
+            <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
               {profile?.name ?? 'Ambulance Console'}
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Vehicle: {profile?.vehicleNumber ?? 'Unassigned'} • Grid:{' '}
               {profile?.currentGridId ?? 'Syncing...'} • Assigned Total:{' '}
               <strong>{history?.totalAssigned ?? 0}</strong>
             </p>
           </div>
         </div>
-        <span className="rounded-full border border-sky-200 bg-sky-50 px-3.5 py-1 text-xs font-bold text-sky-800">
+        <span className="rounded-full border border-sky-200 bg-sky-50 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 px-3.5 py-1 text-xs font-bold text-sky-800">
           {profile?.operationalStatus ?? 'AVAILABLE'}
         </span>
       </div>
 
       {/* Sub-navigation */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
         {(
           [
             ['dispatch', `Live Alerts & Dispatch (${alerts.length})`, BellRing],
@@ -236,7 +253,7 @@ export function AmbulanceView() {
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
               subTab === id
                 ? 'bg-sky-600 text-white shadow-xs'
-                : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+                : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800'
             }`}
           >
             <Icon className="h-4 w-4" />
