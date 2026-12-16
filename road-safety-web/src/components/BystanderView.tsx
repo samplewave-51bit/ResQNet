@@ -385,21 +385,21 @@ export function BystanderView() {
           <div className="space-y-4 pt-2">
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm">
-                <span className="font-semibold text-slate-700">Your Contact Phone</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-200">Your Contact Phone</span>
                 <input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   placeholder="+919876543210"
                 />
               </label>
               <label className="block text-sm">
-                <span className="font-semibold text-slate-700">Estimated Severity</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-200">Estimated Severity</span>
                 <select
                   value={severity}
                   onChange={(e) => setSeverity(e.target.value as SeverityEstimate)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 >
                   <option value="CRITICAL">CRITICAL</option>
                   <option value="HIGH">HIGH</option>
@@ -410,12 +410,12 @@ export function BystanderView() {
               </label>
             </div>
 
-            <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+            <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={consentShare}
                 onChange={(e) => setConsentShare(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-rose-600"
+                className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-rose-600"
               />
               Share my phone &amp; exact location only with the accepted ambulance / medical practitioner
             </label>
@@ -430,14 +430,14 @@ export function BystanderView() {
             </button>
           </div>
         ) : (
-          <div className="space-y-5 border-t border-slate-200 pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+          <div className="space-y-5 border-t border-slate-200 dark:border-slate-800 pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/40 p-4">
               <div>
-                <p className="text-sm font-bold text-emerald-800 flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                   SOS Live — Status: {detail?.status ?? 'ALERTING'}
                 </p>
-                <p className="text-xs text-emerald-700 mt-1">
+                <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">
                   Incident {activeIncident.incidentId.slice(0, 8)} • Grid {activeIncident.gridId} •{' '}
                   {activeIncident.alertedAmbulanceCount} ambulance(s) &amp;{' '}
                   {activeIncident.alertedProfessionalCount} practitioner(s) alerted
@@ -446,25 +446,25 @@ export function BystanderView() {
               <button
                 type="button"
                 onClick={resetSos}
-                className="rounded-xl border border-emerald-300 bg-white px-3.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50"
+                className="rounded-xl border border-emerald-300 bg-white px-3.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-slate-800"
               >
                 Report Another
               </button>
             </div>
 
             {detail && detail.assignedResponders.length > 0 && (
-              <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-4 space-y-3">
-                <h2 className="text-sm font-bold text-sky-900">
+              <div className="rounded-2xl border border-sky-200 bg-sky-50/60 dark:border-sky-800 dark:bg-sky-950/30 p-4 space-y-3">
+                <h2 className="text-sm font-bold text-sky-900 dark:text-sky-200">
                   Assigned Rescue Team En Route
                 </h2>
                 {detail.assignedResponders.map((r) => (
                   <div
                     key={r.responderId}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-100 bg-white p-3 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-100 bg-white dark:border-sky-900 dark:bg-slate-900 p-3 text-sm"
                   >
                     <div>
-                      <p className="font-bold text-slate-900">{r.name}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="font-bold text-slate-900 dark:text-white">{r.name}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         {r.assignmentRole} • {r.operationalStatus}
                         {r.vehicleNumber ? ` • ${r.vehicleNumber}` : ''}
                       </p>
@@ -482,8 +482,8 @@ export function BystanderView() {
             )}
 
             {/* Media & Optional Details */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 space-y-4">
-              <h2 className="text-sm font-bold text-slate-900">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/60 p-5 space-y-4">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                 Attach Scene Photos / Videos &amp; Hazard Info (Non-Blocking)
               </h2>
 
@@ -502,8 +502,8 @@ export function BystanderView() {
                     onClick={() => setChips((prev) => ({ ...prev, [key]: !prev[key] }))}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-semibold border transition-colors ${
                       chips[key]
-                        ? 'bg-amber-100 text-amber-900 border-amber-400'
-                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                        ? 'bg-amber-100 text-amber-900 border-amber-400 dark:bg-amber-900/50 dark:text-amber-200 dark:border-amber-600'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800'
                     }`}
                   >
                     {label}
@@ -519,16 +519,16 @@ export function BystanderView() {
                     setChips((prev) => ({ ...prev, landmarkDescription: e.target.value }))
                   }
                   placeholder="Landmark notes (e.g., Silk Board flyover)"
-                  className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900"
+                  className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
-                <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2">
+                <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
                   <HardDrive className="h-4 w-4 text-slate-400 shrink-0" />
                   <input
                     type="url"
                     value={driveLink}
                     onChange={(e) => setDriveLink(e.target.value)}
                     placeholder="Google Drive link (optional)"
-                    className="w-full text-sm text-slate-900 focus:outline-none"
+                    className="w-full bg-transparent text-sm text-slate-900 dark:text-slate-100 focus:outline-none"
                   />
                 </div>
               </div>
@@ -537,14 +537,14 @@ export function BystanderView() {
                 <button
                   type="button"
                   onClick={() => void openCamera()}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100"
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
-                  <Camera className="h-4 w-4 text-rose-600" />
+                  <Camera className="h-4 w-4 text-rose-600 dark:text-rose-400" />
                   Open Camera
                 </button>
 
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100">
-                  <FolderOpen className="h-4 w-4 text-sky-600" />
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+                  <FolderOpen className="h-4 w-4 text-sky-600 dark:text-sky-400" />
                   Upload from Device / Drive
                   <input
                     type="file"
@@ -561,24 +561,24 @@ export function BystanderView() {
                 <button
                   type="button"
                   onClick={() => void handleSaveDetails()}
-                  className="ml-auto rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                  className="ml-auto rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 dark:bg-rose-600 dark:hover:bg-rose-500"
                 >
                   {chipsSaved ? 'Details Updated' : 'Save Details'}
                 </button>
               </div>
 
               {uploadStatus && (
-                <p className="text-xs font-semibold text-sky-700">{uploadStatus}</p>
+                <p className="text-xs font-semibold text-sky-700 dark:text-sky-400">{uploadStatus}</p>
               )}
 
               {cameraOpen && (
-                <div className="rounded-xl border border-slate-300 bg-white p-3 space-y-3">
+                <div className="rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 p-3 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-700">Live Camera Capture</span>
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Live Camera Capture</span>
                     <button
                       type="button"
                       onClick={closeCamera}
-                      className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+                      className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
                       <X className="h-4 w-4" />
                     </button>

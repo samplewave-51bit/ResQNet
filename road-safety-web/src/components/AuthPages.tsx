@@ -81,7 +81,7 @@ function GoogleOAuthSection({
       <button
         type="button"
         onClick={() => setConfigNotice((prev) => !prev)}
-        className="w-full inline-flex items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs hover:bg-slate-50 transition-colors"
+        className="w-full inline-flex items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 transition-colors"
       >
         <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -182,10 +182,10 @@ export function LoginPage() {
 
         <div className="relative">
           <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t border-slate-200" />
+            <span className="w-full border-t border-slate-200 dark:border-slate-800" />
           </div>
           <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-white px-2 text-slate-400 font-semibold">
+            <span className="bg-white dark:bg-slate-900 px-2 text-slate-400 font-semibold">
               Or sign in with phone / email
             </span>
           </div>
@@ -194,7 +194,7 @@ export function LoginPage() {
         {error && (
           <div
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+            className="rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200 px-3.5 py-2.5 text-sm text-rose-700"
           >
             {error}
           </div>
@@ -202,23 +202,23 @@ export function LoginPage() {
 
         <div className="space-y-3">
           <label className="block text-sm">
-            <span className="font-semibold text-slate-700">Username or Email</span>
+            <span className="font-semibold text-slate-700 dark:text-slate-200">Username or Email</span>
             <input
               type="text"
               value={phoneOrEmail}
               onChange={(e) => setPhoneOrEmail(e.target.value)}
               placeholder="e.g., citizen, ambulance1, doctor"
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-slate-400"
             />
           </label>
           <label className="block text-sm">
-            <span className="font-semibold text-slate-700">Password</span>
+            <span className="font-semibold text-slate-700 dark:text-slate-200">Password</span>
             <div className="relative mt-1 flex items-center">
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute left-3 text-slate-500 hover:text-slate-800 focus:outline-none"
+                className="absolute left-3 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 focus:outline-none"
               >
                 {showPassword ? (
                   <EyeOff className="h-4 w-4" />
@@ -231,7 +231,7 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-slate-400"
               />
             </div>
           </label>
@@ -239,7 +239,7 @@ export function LoginPage() {
             type="button"
             disabled={loading}
             onClick={() => void handleLogin()}
-            className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+            className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white hover:bg-slate-800 dark:bg-rose-600 dark:hover:bg-rose-500 disabled:opacity-60"
           >
             {loading ? 'Signing in...' : 'Sign In'}
           </button>
@@ -384,10 +384,10 @@ export function RegisterPage() {
 
         <div className="relative">
           <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t border-slate-200" />
+            <span className="w-full border-t border-slate-200 dark:border-slate-800" />
           </div>
           <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-white px-2 text-slate-400 font-semibold">
+            <span className="bg-white dark:bg-slate-900 px-2 text-slate-400 font-semibold">
               Or register manually
             </span>
           </div>
@@ -407,8 +407,8 @@ export function RegisterPage() {
               onClick={() => setRole(r)}
               className={`flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs font-bold transition-all ${
                 role === r
-                  ? 'border-slate-900 bg-slate-900 text-white shadow-xs'
-                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  ? 'border-slate-900 bg-slate-900 text-white shadow-xs dark:border-rose-500 dark:bg-rose-600'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -418,40 +418,40 @@ export function RegisterPage() {
         </div>
 
         {error && (
-          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200 px-3.5 py-2.5 text-sm text-rose-700">
             {error}
           </div>
         )}
 
         <label className="block text-sm">
-          <span className="font-semibold text-slate-700">Username</span>
+          <span className="font-semibold text-slate-700 dark:text-slate-200">Username</span>
           <input
             type="text"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             placeholder="e.g., aarav_citizen, dr_mehta, amb_blr_4"
           />
         </label>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm">
-            <span className="font-semibold text-slate-700">Full Name</span>
+            <span className="font-semibold text-slate-700 dark:text-slate-200">Full Name</span>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               placeholder="Aarav Sharma"
             />
           </label>
           <label className="block text-sm">
-            <span className="font-semibold text-slate-700">Phone Number</span>
+            <span className="font-semibold text-slate-700 dark:text-slate-200">Phone Number</span>
             <input
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               placeholder="+919876543210"
             />
           </label>
@@ -459,23 +459,23 @@ export function RegisterPage() {
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm">
-            <span className="font-semibold text-slate-700">Email (Optional)</span>
+            <span className="font-semibold text-slate-700 dark:text-slate-200">Email (Optional)</span>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               placeholder="name@example.com"
             />
           </label>
           <label className="block text-sm">
-            <span className="font-semibold text-slate-700">Password</span>
+            <span className="font-semibold text-slate-700 dark:text-slate-200">Password</span>
             <div className="relative mt-1 flex items-center">
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute left-3 text-slate-500 hover:text-slate-800 focus:outline-none"
+                className="absolute left-3 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 focus:outline-none"
               >
                 {showPassword ? (
                   <EyeOff className="h-4 w-4" />
@@ -488,17 +488,17 @@ export function RegisterPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="8+ chars, letters, numbers & symbol"
-                className="w-full rounded-xl border border-slate-300 pl-10 pr-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
             </div>
           </label>
         </div>
 
-        <ul className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px]">
+        <ul className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] dark:border-slate-800 dark:bg-slate-950">
           {passwordChecks.map((c) => (
             <li
               key={c.label}
-              className={`font-medium ${c.ok ? 'text-emerald-700' : 'text-slate-500'}`}
+              className={`font-medium ${c.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`}
             >
               {c.ok ? '✓' : '○'} {c.label}
             </li>
@@ -506,24 +506,24 @@ export function RegisterPage() {
         </ul>
 
         {role === 'AMBULANCE' && (
-          <div className="grid gap-3 sm:grid-cols-2 rounded-xl border border-sky-200 bg-sky-50/60 p-4">
+          <div className="grid gap-3 sm:grid-cols-2 rounded-xl border border-sky-200 bg-sky-50/60 p-4 dark:border-sky-800 dark:bg-sky-950/30">
             <label className="block text-sm">
-              <span className="font-semibold text-slate-700">Vehicle Number</span>
+              <span className="font-semibold text-slate-700 dark:text-slate-200">Vehicle Number</span>
               <input
                 type="text"
                 value={vehicleNumber}
                 onChange={(e) => setVehicleNumber(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 placeholder="KA-01-G-1089"
               />
             </label>
             <label className="block text-sm">
-              <span className="font-semibold text-slate-700">Ambulance Permit ID</span>
+              <span className="font-semibold text-slate-700 dark:text-slate-200">Ambulance Permit ID</span>
               <input
                 type="text"
                 value={licenseId}
                 onChange={(e) => setLicenseId(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 placeholder="AMB-KA-9001"
               />
             </label>
@@ -531,25 +531,14 @@ export function RegisterPage() {
         )}
 
         {role === 'PROFESSIONAL' && (
-          <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
-            <label className="block text-sm">
-          <span className="font-semibold text-slate-700">Username</span>
-          <input
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-            placeholder="e.g., aarav_citizen, dr_mehta, amb_blr_4"
-          />
-        </label>
-
-        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-800 dark:bg-emerald-950/30">
+            <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
-                <span className="font-semibold text-slate-700">Medical Role</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-200">Medical Role</span>
                 <select
                   value={specialty}
                   onChange={(e) => setSpecialty(e.target.value as MedicalSpecialty)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 >
                   <option value="PRIMARY_DOCTOR">Primary Doctor</option>
                   <option value="PHYSICIAN">Physician</option>
@@ -558,17 +547,17 @@ export function RegisterPage() {
                 </select>
               </label>
               <label className="block text-sm">
-                <span className="font-semibold text-slate-700">Medical License ID</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-200">Medical License ID</span>
                 <input
                   type="text"
                   value={licenseId}
                   onChange={(e) => setLicenseId(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   placeholder="KMC-12345"
                 />
               </label>
             </div>
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-emerald-400 bg-white px-3 py-2.5 text-xs font-semibold text-emerald-800">
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-emerald-400 bg-white px-3 py-2.5 text-xs font-semibold text-emerald-800 dark:border-emerald-700 dark:bg-slate-950 dark:text-emerald-300">
               <Upload className="h-4 w-4" />
               {licenseDocName ? `Selected: ${licenseDocName}` : 'Upload Medical License (PDF/Image)'}
               <input
@@ -592,7 +581,7 @@ export function RegisterPage() {
 
         <p className="text-center text-xs text-slate-500">
           Already registered?{' '}
-          <Link to="/login" className="font-bold text-slate-900 hover:underline">
+          <Link to="/login" className="font-bold text-slate-900 dark:text-white hover:underline">
             Sign in
           </Link>
         </p>
@@ -640,17 +629,17 @@ export function OnboardingPage() {
 
   return (
     <div className="mx-auto max-w-lg py-8">
-      <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm space-y-5">
+      <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-7 shadow-sm space-y-5">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-emerald-700 text-xs font-bold">
+          <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
             <CheckCircle2 className="h-4 w-4" />
             Verified via Google ({user.email})
           </div>
-          <p className="text-xs text-slate-500">
-            Default Username: <strong className="text-slate-900">{user.username}</strong> (passwordless Google OAuth)
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Default Username: <strong className="text-slate-900 dark:text-white">{user.username}</strong> (passwordless Google OAuth)
           </p>
         </div>
-        <h1 className="text-2xl font-extrabold text-slate-900">
+        <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
           What would you like to register as?
         </h1>
 
@@ -668,26 +657,26 @@ export function OnboardingPage() {
               onClick={() => setRole(r)}
               className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-all ${
                 role === r
-                  ? 'border-slate-900 bg-slate-50 ring-2 ring-slate-900/10'
-                  : 'border-slate-200 hover:bg-slate-50'
+                  ? 'border-slate-900 bg-slate-50 ring-2 ring-slate-900/10 dark:border-rose-500 dark:bg-slate-800 dark:ring-rose-500/20'
+                  : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/60'
               }`}
             >
-              <Icon className="h-5 w-5 text-slate-800 mt-0.5 shrink-0" />
+              <Icon className="h-5 w-5 text-slate-800 dark:text-slate-200 mt-0.5 shrink-0" />
               <div>
-                <p className="text-sm font-bold text-slate-900">{title}</p>
-                <p className="text-xs text-slate-500">{desc}</p>
+                <p className="text-sm font-bold text-slate-900 dark:text-white">{title}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{desc}</p>
               </div>
             </button>
           ))}
         </div>
 
         <label className="block text-sm">
-          <span className="font-semibold text-slate-700">Contact Phone</span>
+          <span className="font-semibold text-slate-700 dark:text-slate-200">Contact Phone</span>
           <input
             type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           />
         </label>
 
@@ -698,24 +687,24 @@ export function OnboardingPage() {
               placeholder="Vehicle Number (e.g., KA-01-G-1089)"
               value={vehicleNumber}
               onChange={(e) => setVehicleNumber(e.target.value)}
-              className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
             <input
               type="text"
               placeholder="Permit / License ID"
               value={licenseId}
               onChange={(e) => setLicenseId(e.target.value)}
-              className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
           </div>
         )}
 
         {role === 'PROFESSIONAL' && (
-          <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+          <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/30 p-4">
             <select
               value={specialty}
               onChange={(e) => setSpecialty(e.target.value as MedicalSpecialty)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             >
               <option value="PRIMARY_DOCTOR">Primary Doctor</option>
               <option value="PHYSICIAN">Physician</option>
@@ -727,9 +716,9 @@ export function OnboardingPage() {
               placeholder="Medical License ID (use INVALID-... to test rejection)"
               value={licenseId}
               onChange={(e) => setLicenseId(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-emerald-400 bg-white px-3 py-2 text-xs font-semibold text-emerald-800">
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-emerald-400 bg-white px-3 py-2 text-xs font-semibold text-emerald-800 dark:border-emerald-700 dark:bg-slate-950 dark:text-emerald-300">
               <Upload className="h-4 w-4" />
               {licenseDocName ? `Uploaded: ${licenseDocName}` : 'Upload License Document'}
               <input

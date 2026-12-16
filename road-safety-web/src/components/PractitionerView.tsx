@@ -258,7 +258,7 @@ export function PractitionerView() {
       )}
 
       {/* Continuum Sub-tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
         {(
           [
             ['cases', `Nearby Cases (${visibleAlerts.length})`, BellRing],
@@ -273,7 +273,7 @@ export function PractitionerView() {
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
               subTab === id
                 ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+                : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800'
             }`}
           >
             <Icon className="h-4 w-4" />
@@ -297,39 +297,39 @@ export function PractitionerView() {
       {subTab === 'cases' && (
         <div className="space-y-4">
           {visibleAlerts.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+            <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
               No nearby accident alerts right now. New incidents reported by bystanders appear here immediately.
             </div>
           ) : (
             visibleAlerts.map((a) => (
               <div
                 key={a.incidentId}
-                className="rounded-2xl border border-emerald-300 bg-white p-5 shadow-sm space-y-4"
+                className="rounded-2xl border border-emerald-300 bg-white dark:border-emerald-800 dark:bg-slate-900 p-5 shadow-sm space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-extrabold text-emerald-800">
+                  <div className="flex items-center gap-2 font-extrabold text-emerald-800 dark:text-emerald-400">
                     <BellRing className="h-5 w-5 text-emerald-600" />
                     NEARBY ACCIDENT CASE • {a.severityEstimate}
                   </div>
-                  <span className="text-xs font-semibold text-slate-500">
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                     Grid {a.gridId}
                   </span>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2 text-xs">
-                  <div className="rounded-xl bg-slate-50 p-3 border border-slate-200">
-                    <span className="text-slate-500 flex items-center gap-1">
+                  <div className="rounded-xl bg-slate-50 p-3 border border-slate-200 dark:bg-slate-950 dark:border-slate-800">
+                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1">
                       <Navigation className="h-3.5 w-3.5 text-emerald-600" /> Distance
                     </span>
-                    <p className="mt-1 text-sm font-bold text-slate-900">
+                    <p className="mt-1 text-sm font-bold text-slate-900 dark:text-white">
                       {a.distanceMeters} m
                     </p>
                   </div>
-                  <div className="rounded-xl bg-slate-50 p-3 border border-slate-200">
-                    <span className="text-slate-500 flex items-center gap-1">
+                  <div className="rounded-xl bg-slate-50 p-3 border border-slate-200 dark:bg-slate-950 dark:border-slate-800">
+                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1">
                       <Clock className="h-3.5 w-3.5 text-sky-600" /> Estimated Arrival
                     </span>
-                    <p className="mt-1 text-sm font-bold text-slate-900">
+                    <p className="mt-1 text-sm font-bold text-slate-900 dark:text-white">
                       ~{Math.max(1, Math.round(a.estimatedEtaSeconds / 60))} min
                     </p>
                   </div>
@@ -348,7 +348,7 @@ export function PractitionerView() {
                   <button
                     type="button"
                     onClick={() => handleIgnore(a.incidentId)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     <XCircle className="h-4 w-4" />
                     Ignore
@@ -362,19 +362,19 @@ export function PractitionerView() {
 
       {/* Tab 2: Active Response */}
       {subTab === 'active' && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+        <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-xs space-y-4">
           {!activeClaim ? (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               You have no active case. Accept a nearby case from the Nearby Cases tab.
             </p>
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-lg font-extrabold text-slate-900">
+                  <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
                     Active Medical Response — {activeClaim.incidentId.slice(0, 8)}
                   </h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Status: <strong>{activeClaim.incidentStatus}</strong>
                   </p>
                 </div>
@@ -396,8 +396,8 @@ export function PractitionerView() {
               />
 
               {activeDetail?.optionalDetails && (
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-700 space-y-1">
-                  <p className="font-bold text-slate-900">Complete Bystander Input:</p>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 dark:bg-slate-950 dark:border-slate-800 p-3.5 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+                  <p className="font-bold text-slate-900 dark:text-white">Complete Bystander Input:</p>
                   <p>
                     Trapped: {activeDetail.optionalDetails.victimsTrapped ? 'Yes' : 'No'} •
                     Unconscious: {activeDetail.optionalDetails.victimsUnconscious ? 'Yes' : 'No'} •
@@ -418,7 +418,7 @@ export function PractitionerView() {
                         href={m.signedReadUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:underline"
+                        className="rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
                       >
                         Open {m.mediaType} ({m.mimeType})
                       </a>
@@ -452,21 +452,21 @@ export function PractitionerView() {
 
       {/* Tab 3: License & Role */}
       {subTab === 'license' && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4 max-w-xl">
-          <h2 className="text-base font-bold text-slate-900">
+        <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-xs space-y-4 max-w-xl">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">
             Medical Practitioner Role &amp; License Verification
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Select your exact clinical role and upload your license. (Tip: enter{' '}
             <code>INVALID-123</code> as License ID to test mismatch rejection.)
           </p>
 
           <label className="block text-sm">
-            <span className="font-semibold text-slate-700">Clinical Role</span>
+            <span className="font-semibold text-slate-700 dark:text-slate-200">Clinical Role</span>
             <select
               value={specialty}
               onChange={(e) => setSpecialty(e.target.value as MedicalSpecialty)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             >
               <option value="PRIMARY_DOCTOR">Primary Doctor</option>
               <option value="PHYSICIAN">Physician</option>
@@ -476,16 +476,16 @@ export function PractitionerView() {
           </label>
 
           <label className="block text-sm">
-            <span className="font-semibold text-slate-700">Medical License / Reg. ID</span>
+            <span className="font-semibold text-slate-700 dark:text-slate-200">Medical License / Reg. ID</span>
             <input
               type="text"
               value={licenseId}
               onChange={(e) => setLicenseId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
           </label>
 
-          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/40 px-4 py-3 text-xs font-semibold text-emerald-800">
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/40 dark:border-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300 px-4 py-3 text-xs font-semibold text-emerald-800">
             <Upload className="h-4 w-4" />
             {licenseDocName ? `Document: ${licenseDocName}` : 'Upload License Document (PDF/Image)'}
             <input
