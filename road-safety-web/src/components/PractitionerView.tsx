@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import {
   api,
+  ApiRequestError,
   type ExtendedResponderProfile,
   type MedicalSpecialty,
   type ResponderHistoryResponse,
@@ -54,7 +55,17 @@ export function PractitionerView() {
     () => {
       try {
         const saved = sessionStorage.getItem(ACTIVE_PRACTITIONER_KEY);
-        return saved ? (JSON.parse(saved) as AcceptIncidentResponse) : null;
+        if (!saved) return null;
+        const parsed = JSON.parse(saved) as AcceptIncidentResponse;
+        if (
+          parsed.incidentStatus === 'RESOLVED' ||
+          parsed.incidentStatus === 'CANCELLED' ||
+          parsed.incidentStatus === 'FALSE_ALARM'
+        ) {
+          sessionStorage.removeItem(ACTIVE_PRACTITIONER_KEY);
+          return null;
+        }
+        return parsed;
       } catch {
         return null;
       }
@@ -97,9 +108,28 @@ export function PractitionerView() {
     if (!token || !activeClaim) return;
     void api
       .getIncident(activeClaim.incidentId, { bearer: token })
-      .then(setActiveDetail)
-      .catch(() => {});
-  }, [token, activeClaim]);
+      .then((d) => {
+        if (
+          d.status === 'RESOLVED' ||
+          d.status === 'CANCELLED' ||
+          d.status === 'FALSE_ALARM'
+        ) {
+          sessionStorage.removeItem(ACTIVE_PRACTITIONER_KEY);
+          setActiveClaim(null);
+          setActiveDetail(null);
+          void refreshData();
+          return;
+        }
+        setActiveDetail(d);
+      })
+      .catch((err) => {
+        if (err instanceof ApiRequestError && err.status === 404) {
+          sessionStorage.removeItem(ACTIVE_PRACTITIONER_KEY);
+          setActiveClaim(null);
+          setActiveDetail(null);
+        }
+      });
+  }, [token, activeClaim, refreshData]);
 
   useEffect(() => {
     if (!token) return;
@@ -122,10 +152,31 @@ export function PractitionerView() {
           event.type === 'incident.updated' &&
           activeClaim?.incidentId === event.incidentId
         ) {
+          if (
+            event.status === 'RESOLVED' ||
+            event.status === 'CANCELLED' ||
+            event.status === 'FALSE_ALARM'
+          ) {
+            sessionStorage.removeItem(ACTIVE_PRACTITIONER_KEY);
+            setActiveClaim(null);
+            setActiveDetail(null);
+            void refreshData();
+            pushToast({
+              kind: 'success',
+              title: `Case ${event.status}`,
+              detail: 'Moved to Response History.',
+            });
+            return;
+          }
           pushToast({
             kind: 'info',
             title: 'Case Updated',
             detail: 'New bystander details or media available.',
+          });
+          setActiveClaim((prev) => {
+            const next = prev ? { ...prev, incidentStatus: event.status } : prev;
+            if (next) sessionStorage.setItem(ACTIVE_PRACTITIONER_KEY, JSON.stringify(next));
+            return next;
           });
           void api
             .getIncident(event.incidentId, { bearer: token })

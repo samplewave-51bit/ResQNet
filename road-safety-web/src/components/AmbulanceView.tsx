@@ -60,7 +60,17 @@ export function AmbulanceView() {
     () => {
       try {
         const saved = sessionStorage.getItem(ACTIVE_CLAIM_KEY);
-        return saved ? (JSON.parse(saved) as AcceptIncidentResponse) : null;
+        if (!saved) return null;
+        const parsed = JSON.parse(saved) as AcceptIncidentResponse;
+        if (
+          parsed.incidentStatus === 'RESOLVED' ||
+          parsed.incidentStatus === 'CANCELLED' ||
+          parsed.incidentStatus === 'FALSE_ALARM'
+        ) {
+          sessionStorage.removeItem(ACTIVE_CLAIM_KEY);
+          return null;
+        }
+        return parsed;
       } catch {
         return null;
       }
@@ -96,9 +106,28 @@ export function AmbulanceView() {
     if (!token || !activeClaim) return;
     void api
       .getIncident(activeClaim.incidentId, { bearer: token })
-      .then(setActiveDetail)
-      .catch(() => {});
-  }, [token, activeClaim]);
+      .then((d) => {
+        if (
+          d.status === 'RESOLVED' ||
+          d.status === 'CANCELLED' ||
+          d.status === 'FALSE_ALARM'
+        ) {
+          sessionStorage.removeItem(ACTIVE_CLAIM_KEY);
+          setActiveClaim(null);
+          setActiveDetail(null);
+          void refreshData();
+          return;
+        }
+        setActiveDetail(d);
+      })
+      .catch((err) => {
+        if (err instanceof ApiRequestError && err.status === 404) {
+          sessionStorage.removeItem(ACTIVE_CLAIM_KEY);
+          setActiveClaim(null);
+          setActiveDetail(null);
+        }
+      });
+  }, [token, activeClaim, refreshData]);
 
   useEffect(() => {
     if (!token) return;
@@ -132,14 +161,32 @@ export function AmbulanceView() {
           event.type === 'incident.updated' &&
           activeClaim?.incidentId === event.incidentId
         ) {
+          if (
+            event.status === 'RESOLVED' ||
+            event.status === 'CANCELLED' ||
+            event.status === 'FALSE_ALARM'
+          ) {
+            sessionStorage.removeItem(ACTIVE_CLAIM_KEY);
+            setActiveClaim(null);
+            setActiveDetail(null);
+            void refreshData();
+            pushToast({
+              kind: 'success',
+              title: `Case ${event.status}`,
+              detail: 'Moved to Assignment History.',
+            });
+            return;
+          }
           pushToast({
             kind: 'info',
             title: 'Scene Details Updated',
             detail: 'Bystander uploaded new info or media.',
           });
-          setActiveClaim((prev) =>
-            prev ? { ...prev, incidentStatus: event.status } : prev,
-          );
+          setActiveClaim((prev) => {
+            const next = prev ? { ...prev, incidentStatus: event.status } : prev;
+            if (next) sessionStorage.setItem(ACTIVE_CLAIM_KEY, JSON.stringify(next));
+            return next;
+          });
           void api
             .getIncident(event.incidentId, { bearer: token })
             .then(setActiveDetail)
