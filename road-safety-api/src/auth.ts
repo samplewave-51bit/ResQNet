@@ -46,7 +46,7 @@ export function signUserTokens(
       tokenType: 'access',
     } satisfies AccessTokenPayload,
     secret,
-    { expiresIn: '2h' },
+    { expiresIn: '12h' },
   );
   const refreshToken = jwt.sign(
     {

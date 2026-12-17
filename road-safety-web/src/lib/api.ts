@@ -124,17 +124,81 @@ export class ApiRequestError extends Error {
   }
 }
 
+const SESSION_KEY = 'resqnet_tab_session';
+let inflightRefresh: Promise<string | null> | null = null;
+
+async function tryRefreshAccessToken(): Promise<string | null> {
+  if (inflightRefresh) return inflightRefresh;
+  inflightRefresh = (async () => {
+    try {
+      const raw = sessionStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as {
+        token: string;
+        refreshToken?: string;
+        user: SessionUser;
+      };
+      if (!parsed.refreshToken) return null;
+
+      const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: parsed.refreshToken }),
+      });
+      if (!res.ok) return null;
+
+      const refreshed = (await res.json()) as { accessToken?: string; refreshToken?: string };
+      if (!refreshed.accessToken) return null;
+
+      const updated = {
+        ...parsed,
+        token: refreshed.accessToken,
+        refreshToken: refreshed.refreshToken ?? parsed.refreshToken,
+      };
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(updated));
+      window.dispatchEvent(new Event('resqnet:session-updated'));
+      return refreshed.accessToken;
+    } catch {
+      return null;
+    } finally {
+      inflightRefresh = null;
+    }
+  })();
+  return inflightRefresh;
+}
+
 async function requestJson<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((init.headers as Record<string, string> | undefined) ?? {}),
+  };
+
+  let res = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init.headers ?? {}),
-    },
+    headers,
   });
+
+  if (
+    res.status === 401 &&
+    !path.startsWith('/api/v1/auth/') &&
+    headers.Authorization?.startsWith('Bearer ')
+  ) {
+    const newAccessToken = await tryRefreshAccessToken();
+    if (newAccessToken) {
+      res = await fetch(`${API_BASE}${path}`, {
+        ...init,
+        headers: {
+          ...headers,
+          Authorization: `Bearer ${newAccessToken}`,
+        },
+      });
+    } else {
+      window.dispatchEvent(new Event('resqnet:session-expired'));
+    }
+  }
 
   const data = (await res.json().catch(() => ({}))) as {
     error?: { code?: string; message?: string };

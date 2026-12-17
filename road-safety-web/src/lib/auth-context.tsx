@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { UserRole } from '@samplewave-51bit/dispatch-core';
 import type { SessionAuthResponse, SessionUser } from './api';
 
@@ -32,18 +32,50 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSessionState] = useState<{
     token: string;
+    refreshToken?: string;
     user: SessionUser;
   } | null>(() => {
     try {
       const raw = sessionStorage.getItem(SESSION_KEY);
-      return raw ? (JSON.parse(raw) as { token: string; user: SessionUser }) : null;
+      return raw
+        ? (JSON.parse(raw) as { token: string; refreshToken?: string; user: SessionUser })
+        : null;
     } catch {
       return null;
     }
   });
 
+  useEffect(() => {
+    const onUpdated = () => {
+      try {
+        const raw = sessionStorage.getItem(SESSION_KEY);
+        setSessionState(
+          raw
+            ? (JSON.parse(raw) as { token: string; refreshToken?: string; user: SessionUser })
+            : null,
+        );
+      } catch {
+        setSessionState(null);
+      }
+    };
+    const onExpired = () => {
+      sessionStorage.removeItem(SESSION_KEY);
+      setSessionState(null);
+    };
+    window.addEventListener('resqnet:session-updated', onUpdated);
+    window.addEventListener('resqnet:session-expired', onExpired);
+    return () => {
+      window.removeEventListener('resqnet:session-updated', onUpdated);
+      window.removeEventListener('resqnet:session-expired', onExpired);
+    };
+  }, []);
+
   const setSession = (auth: SessionAuthResponse) => {
-    const next = { token: auth.accessToken, user: auth.user };
+    const next = {
+      token: auth.accessToken,
+      refreshToken: auth.refreshToken,
+      user: auth.user,
+    };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
     setSessionState(next);
   };
