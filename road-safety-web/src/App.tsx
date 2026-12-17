@@ -15,7 +15,7 @@ import { ToastProvider } from './lib/toast-context';
 
 export function AppRoutes() {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors">
       <Navbar />
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
         <ErrorBoundary>

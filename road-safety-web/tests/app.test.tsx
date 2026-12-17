@@ -291,4 +291,32 @@ describe('road-safety-web RBAC, Landing, SOS & Ops', () => {
       expect(screen.getByText(/H3 resolution-8 hexagonal grids/i)).toBeInTheDocument();
     });
   });
+
+  it('switches IsometricHeroCanvas scenario tabs and updates floating status card', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({ monitoredGrids: 5, availableResponders: 4, totalResponders: 4 }),
+          { status: 200 },
+        ),
+      ),
+    );
+
+    renderWithRoute('/');
+
+    const sosTab = screen.getByRole('tab', { name: /Instant SOS/i });
+    expect(sosTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/Zero-Install SOS/i)).toBeInTheDocument();
+
+    const dispatchTab = screen.getByRole('tab', { name: /Dispatch/i });
+    fireEvent.click(dispatchTab);
+    expect(dispatchTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/Unit KA-01-EM-1081/i)).toBeInTheDocument();
+
+    const trackingTab = screen.getByRole('tab', { name: /Live Tracking/i });
+    fireEvent.click(trackingTab);
+    expect(trackingTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/WebSocket GPS/i)).toBeInTheDocument();
+  });
 });
