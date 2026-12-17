@@ -150,3 +150,12 @@ Because sessions are isolated per browser tab (`sessionStorage`), you can test l
 - **Responders & Practitioners:** `GET /api/v1/responders/me`, `GET /api/v1/responders/me/alerts`, `GET /api/v1/responders/me/history`, `PUT /api/v1/responders/me/location`, `PUT /api/v1/responders/me/status`, `PUT /api/v1/responders/me/license`
 - **Grids & Public Stats:** `GET /api/v1/grids/coverage`, `GET /api/v1/public/stats`
 - **WebSocket (`/ws`):** `subscribe.incident`, `subscribe.responder`, `subscribe.ops`, `responder.heartbeat` -> broadcasts `incident.alert`, `incident.claimed`, `incident.updated`, `responder.location`, `grid.understaffed`
+
+---
+
+## Sustainability & Revenue Model (Free for Citizens)
+
+ResQNet never charges crash victims, bystanders, or volunteer first-aiders:
+1. **B2G Corridor SaaS:** Per-corridor / district subscription for NHAI, State `108` EMS, and Smart City Traffic Control to monitor H3 min-2 ambulance readiness and blackspot SLAs.
+2. **Private Trauma Hospital Triage:** Monthly SaaS for pre-arrival ER intelligence (incoming ETA, severity, hazard chips, and scene media).
+3. **Motor Insurance & Fleet CSR:** Insurers and logistics fleets sponsor high-risk highway grids and integrate SOS dispatch APIs.

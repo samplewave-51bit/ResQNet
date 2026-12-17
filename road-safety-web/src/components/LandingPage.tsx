@@ -289,6 +289,56 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* Sustainability & Revenue Model */}
+      <section className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-widest text-sky-600 dark:text-sky-400">
+              Deployment &amp; Sustainability
+            </span>
+            <h2 className="mt-1 text-xl font-extrabold text-slate-900 dark:text-white">
+              100% Free for Citizens — Funded by B2G &amp; Trauma Networks
+            </h2>
+          </div>
+          <span className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-bold text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+            Zero Cost to Victims
+          </span>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-950/60 space-y-1.5">
+            <p className="text-sm font-bold text-slate-900 dark:text-white">
+              1. B2G Corridor SaaS
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Annual per-corridor / district licensing for NHAI, State 108 EMS,
+              and Smart City Ops to monitor H3 min-2 ambulance readiness and
+              blackspot SLAs.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-950/60 space-y-1.5">
+            <p className="text-sm font-bold text-slate-900 dark:text-white">
+              2. Trauma Hospital Triage
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Private hospitals subscribe for early pre-arrival triage feeds
+              (incoming ETA, severity, hazard flags, and scene media) to prep
+              ER bays before arrival.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-950/60 space-y-1.5">
+            <p className="text-sm font-bold text-slate-900 dark:text-white">
+              3. Insurer &amp; Fleet CSR
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Motor insurers and highway fleet operators sponsor high-risk
+              blackspot grids and integrate SOS APIs to cut severe-injury
+              claim payouts.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Trust & Reliability Strip */}
       <section className="grid gap-4 sm:grid-cols-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-start gap-3">
