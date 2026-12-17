@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   BENGALURU_DEFAULT_CENTER,
   type Coordinates,
@@ -26,6 +27,7 @@ import { MapView } from './MapView';
 
 const STORAGE_KEY = 'resqnet_active_bystander_incident';
 const PENDING_PATCH_KEY = 'resqnet_pending_patch';
+const GUEST_PHONE_KEY = 'resqnet_guest_phone';
 
 const SOS_STAGES = [
   { key: 'ALERTING', label: 'SOS Alerting' },
@@ -58,6 +60,7 @@ interface ActiveBystanderIncident {
 export function BystanderView() {
   const { token, user } = useAuth();
   const { pushToast } = useToast();
+  const isGuest = !token;
   const [subTab, setSubTab] = useState<'sos' | 'history'>('sos');
   const [historyItems, setHistoryItems] = useState<CitizenHistoryItem[]>([]);
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
@@ -69,16 +72,26 @@ export function BystanderView() {
   const [gpsStatus, setGpsStatus] = useState<string>(
     'Default Silk Board pin (click map or tap Use Live GPS)',
   );
-  const [phone, setPhone] = useState(user?.phone ?? '+919876543210');
+  const [phone, setPhone] = useState(() => {
+    if (user?.phone) return user.phone;
+    try {
+      return localStorage.getItem(GUEST_PHONE_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
   const [consentShare, setConsentShare] = useState(true);
   const [severity, setSeverity] = useState<SeverityEstimate>('HIGH');
   const [sendingSos, setSendingSos] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [contactModalOpen, setContactModalOpen] = useState(false);
+  const [savingContactModal, setSavingContactModal] = useState(false);
 
   const [activeIncident, setActiveIncident] = useState<ActiveBystanderIncident | null>(
     () => {
       try {
-        const saved = sessionStorage.getItem(STORAGE_KEY);
+        const saved =
+          localStorage.getItem(STORAGE_KEY) ?? sessionStorage.getItem(STORAGE_KEY);
         return saved ? (JSON.parse(saved) as ActiveBystanderIncident) : null;
       } catch {
         return null;
@@ -125,6 +138,13 @@ export function BystanderView() {
       { enableHighAccuracy: true, timeout: 4000 },
     );
   };
+
+  useEffect(() => {
+    if (!activeIncident && navigator.geolocation) {
+      requestGps();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!activeIncident) return;
@@ -227,7 +247,17 @@ export function BystanderView() {
         alertedProfessionalCount: res.alertedProfessionalCount,
       };
       setActiveIncident(payload);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      if (phone.trim()) {
+        try {
+          localStorage.setItem(GUEST_PHONE_KEY, phone.trim());
+        } catch {
+          // ignore storage quota errors
+        }
+      } else {
+        setContactModalOpen(true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send SOS');
     } finally {
@@ -235,15 +265,26 @@ export function BystanderView() {
     }
   };
 
-  const handleSaveDetails = async () => {
+  const handleSaveDetails = async (closeModalAfter = false) => {
     if (!activeIncident) return;
     setChipsSaved(false);
+    if (closeModalAfter) setSavingContactModal(true);
     const extraNote = driveLink.trim()
       ? `${chips.landmarkDescription ? `${chips.landmarkDescription} | ` : ''}Drive: ${driveLink.trim()}`
       : chips.landmarkDescription || undefined;
 
+    const trimmedPhone = phone.trim();
+    if (trimmedPhone) {
+      try {
+        localStorage.setItem(GUEST_PHONE_KEY, trimmedPhone);
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+
     const payload = {
       severityEstimate: severity,
+      bystanderPhoneTemp: trimmedPhone || undefined,
       optionalDetails: {
         ...chips,
         landmarkDescription: extraNote,
@@ -258,13 +299,23 @@ export function BystanderView() {
       );
       sessionStorage.removeItem(PENDING_PATCH_KEY);
       setChipsSaved(true);
+      if (closeModalAfter) {
+        setContactModalOpen(false);
+        pushToast({
+          kind: 'success',
+          title: 'Contact & Scene Details Shared',
+          detail: 'Assigned ambulance and medical practitioners can now reach you.',
+        });
+      }
     } catch (err) {
       if (err instanceof ApiRequestError) {
         if (err.status === 404) {
+          localStorage.removeItem(STORAGE_KEY);
           sessionStorage.removeItem(STORAGE_KEY);
           sessionStorage.removeItem(PENDING_PATCH_KEY);
           setActiveIncident(null);
           setDetail(null);
+          setContactModalOpen(false);
           setError('Previous SOS session expired after server restart. Ready for a new SOS.');
         } else {
           setError(err.message);
@@ -280,6 +331,8 @@ export function BystanderView() {
         }),
       );
       setError('Offline/weak connection — details queued and will auto-sync when online.');
+    } finally {
+      if (closeModalAfter) setSavingContactModal(false);
     }
   };
 
@@ -393,6 +446,7 @@ export function BystanderView() {
   };
 
   const resetSos = () => {
+    localStorage.removeItem(STORAGE_KEY);
     sessionStorage.removeItem(STORAGE_KEY);
     setActiveIncident(null);
     setDetail(null);
@@ -400,36 +454,54 @@ export function BystanderView() {
     setElapsedSec(0);
     setUploadStatus(null);
     setChipsSaved(false);
+    setContactModalOpen(false);
     setDriveLink('');
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <button
-          type="button"
-          onClick={() => setSubTab('sos')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
-            subTab === 'sos'
-              ? 'bg-rose-600 text-white shadow-xs'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800'
-          }`}
-        >
-          <Siren className="h-4 w-4" />
-          Active SOS
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('history')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
-            subTab === 'history'
-              ? 'bg-rose-600 text-white shadow-xs'
-              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800'
-          }`}
-        >
-          <History className="h-4 w-4" />
-          Case History
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setSubTab('sos')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
+              subTab === 'sos'
+                ? 'bg-rose-600 text-white shadow-xs'
+                : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Siren className="h-4 w-4" />
+            Active SOS
+          </button>
+          {!isGuest && (
+            <button
+              type="button"
+              onClick={() => setSubTab('history')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
+                subTab === 'history'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800'
+              }`}
+            >
+              <History className="h-4 w-4" />
+              Case History
+            </button>
+          )}
+        </div>
+        {isGuest && (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+              Guest Mode • No Login Required
+            </span>
+            <Link
+              to="/login"
+              className="font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white underline"
+            >
+              Sign in for history
+            </Link>
+          </div>
+        )}
       </div>
 
       {subTab === 'history' ? (
@@ -563,32 +635,48 @@ export function BystanderView() {
 
         {!activeIncident ? (
           <div className="space-y-4 pt-2">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-sm">
-                <span className="font-semibold text-slate-700 dark:text-slate-200">Your Contact Phone</span>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  placeholder="+919876543210"
-                />
-              </label>
-              <label className="block text-sm">
-                <span className="font-semibold text-slate-700 dark:text-slate-200">Estimated Severity</span>
-                <select
-                  value={severity}
-                  onChange={(e) => setSeverity(e.target.value as SeverityEstimate)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                >
-                  <option value="CRITICAL">CRITICAL</option>
-                  <option value="HIGH">HIGH</option>
-                  <option value="MEDIUM">MEDIUM</option>
-                  <option value="LOW">LOW</option>
-                  <option value="UNKNOWN">UNKNOWN</option>
-                </select>
-              </label>
+            <div>
+              <span className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">
+                Crash Severity (1-Tap)
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const).map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setSeverity(lvl)}
+                    className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold tracking-wide transition-all ${
+                      severity === lvl
+                        ? lvl === 'CRITICAL'
+                          ? 'border-rose-600 bg-rose-600 text-white shadow-sm'
+                          : 'border-slate-900 bg-slate-900 text-white dark:border-rose-500 dark:bg-rose-600 shadow-sm'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {lvl}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            <label className="block text-sm">
+              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                Your Contact Phone{' '}
+                {isGuest && (
+                  <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                    (Optional now — we&apos;ll ask right after SOS is dispatched)
+                  </span>
+                )}
+              </span>
+              <input
+                type="tel"
+                autoComplete="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                placeholder="+91 98765 43210"
+              />
+            </label>
 
             <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
               <input
@@ -604,7 +692,7 @@ export function BystanderView() {
               type="button"
               onClick={() => void handleSos()}
               disabled={sendingSos}
-              className="w-full rounded-2xl bg-rose-600 px-6 py-4 text-base font-extrabold tracking-wide text-white shadow-sm hover:bg-rose-500 focus:outline-none focus:ring-4 focus:ring-rose-200 disabled:opacity-60 transition-colors"
+              className="w-full rounded-2xl bg-rose-600 px-6 py-4 text-base font-extrabold tracking-wide text-white shadow-md shadow-rose-600/20 hover:bg-rose-500 focus:outline-none focus:ring-4 focus:ring-rose-200 disabled:opacity-60 transition-colors"
             >
               {sendingSos ? 'DISPATCHING EMERGENCY ALERT...' : 'SEND EMERGENCY SOS NOW'}
             </button>
@@ -626,13 +714,25 @@ export function BystanderView() {
                   {String(elapsedSec % 60).padStart(2, '0')}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={resetSos}
-                className="rounded-xl border border-emerald-300 bg-white px-3.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-slate-800"
-              >
-                {isTerminal ? 'Start New SOS' : 'Report Another'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {!isTerminal && (
+                  <button
+                    type="button"
+                    onClick={() => setContactModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-900/60"
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                    {phone.trim() ? `Contact: ${phone.trim()}` : 'Add Contact Phone'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={resetSos}
+                  className="rounded-xl border border-emerald-300 bg-white px-3.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-slate-800"
+                >
+                  {isTerminal ? 'Start New SOS' : 'Report Another'}
+                </button>
+              </div>
             </div>
 
             {detail?.status === 'RESOLVED' && (
@@ -879,6 +979,116 @@ export function BystanderView() {
           </div>
         )}
       </div>
+      )}
+
+      {/* Post-SOS Contact & Scene Details Modal */}
+      {contactModalOpen && activeIncident && (
+        <div
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="post-sos-contact-title"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  SOS Dispatched Live
+                </span>
+                <h2
+                  id="post-sos-contact-title"
+                  className="mt-2 text-lg font-extrabold text-slate-900 dark:text-white"
+                >
+                  Share Your Phone for Rescue Coordination
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Nearby ambulances and doctors are already being alerted. Add your number so the assigned unit can call you directly.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setContactModalOpen(false)}
+                aria-label="Close contact dialog"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <label className="block text-sm">
+              <span className="font-semibold text-slate-800 dark:text-slate-100">
+                Phone Number (1-Tap Autofill)
+              </span>
+              <input
+                type="tel"
+                autoComplete="tel"
+                autoFocus
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+91 98765 43210"
+                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              />
+            </label>
+
+            <div>
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                Quick Scene Hazards (Optional)
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ['victimsTrapped', 'Victims Trapped'],
+                    ['victimsUnconscious', 'Unconscious Victim'],
+                    ['fireOrFuelLeak', 'Fire / Fuel Leak'],
+                    ['roadBlocked', 'Road Blocked'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setChips((prev) => ({ ...prev, [key]: !prev[key] }))}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold border transition-colors ${
+                      chips[key]
+                        ? 'bg-amber-100 text-amber-900 border-amber-400 dark:bg-amber-900/50 dark:text-amber-200 dark:border-amber-600'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-950 dark:text-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <input
+              type="text"
+              value={chips.landmarkDescription}
+              onChange={(e) =>
+                setChips((prev) => ({ ...prev, landmarkDescription: e.target.value }))
+              }
+              placeholder="Nearby landmark (e.g., Silk Board flyover pillar 14)"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            />
+
+            <div className="flex flex-col gap-2 pt-1">
+              <button
+                type="button"
+                disabled={savingContactModal}
+                onClick={() => void handleSaveDetails(true)}
+                className="w-full rounded-xl bg-rose-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-rose-500 disabled:opacity-60 transition-colors"
+              >
+                {savingContactModal ? 'Sharing Details...' : 'Save & Share with Rescue Team'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setContactModalOpen(false)}
+                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Skip for now (Watch Live Tracking)
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -24,6 +24,7 @@ export function AppRoutes() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/onboarding" element={<OnboardingPage />} />
+            <Route path="/sos" element={<BystanderView />} />
 
             <Route
               path="/citizen"

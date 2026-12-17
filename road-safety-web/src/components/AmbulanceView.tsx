@@ -324,13 +324,13 @@ export function AmbulanceView() {
                     <Navigation className="h-3.5 w-3.5" />
                     Directions
                   </a>
-                  {activeClaim.bystanderPhone && (
+                  {(activeDetail?.bystanderContact?.phone ?? activeClaim.bystanderPhone) && (
                     <a
-                      href={`tel:${activeClaim.bystanderPhone}`}
+                      href={`tel:${activeDetail?.bystanderContact?.phone ?? activeClaim.bystanderPhone}`}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white"
                     >
                       <Phone className="h-3.5 w-3.5" />
-                      Call Bystander ({activeClaim.bystanderPhone})
+                      Call Bystander ({activeDetail?.bystanderContact?.phone ?? activeClaim.bystanderPhone})
                     </a>
                   )}
                 </div>

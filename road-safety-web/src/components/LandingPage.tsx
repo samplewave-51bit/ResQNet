@@ -93,17 +93,24 @@ export function LandingPage() {
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link
-              to="/login"
-              className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-6 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-rose-500 transition-colors"
+              to="/sos"
+              className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-rose-600/25 hover:bg-rose-500 transition-colors"
             >
-              Sign In / Google Login
+              <Siren className="h-4 w-4" />
+              1-Tap Emergency SOS (No Login)
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
-              to="/register"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-bold text-slate-800 hover:bg-slate-100 dark:border-white/15 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10 transition-colors"
+              to="/login"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-sm font-bold text-slate-800 hover:bg-slate-100 dark:border-white/15 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10 transition-colors"
             >
-              Register as Citizen or Responder
+              Sign In
+            </Link>
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-sm font-bold text-slate-800 hover:bg-slate-100 dark:border-white/15 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10 transition-colors"
+            >
+              Register Responder / Citizen
             </Link>
           </div>
 
