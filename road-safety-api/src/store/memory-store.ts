@@ -45,6 +45,7 @@ export class MemoryDispatchStore implements DispatchStore {
   private readonly auditLogs: Array<AuditLogInput & { id: string; createdAt: Date }> = [];
   private readonly gridZones: GridZoneConfig[] = getBengaluruSeedGrids();
   private readonly incidentLocks = new Map<string, Promise<void>>();
+  private readonly seededResponderIds = new Set<string>();
 
   constructor(seedDemoData = true) {
     if (seedDemoData) {
@@ -171,6 +172,7 @@ export class MemoryDispatchStore implements DispatchStore {
       });
       this.usersByUsername.set(r.username, r.id);
       this.usersByPhone.set(r.phone, r.id);
+      this.seededResponderIds.add(r.id);
       this.responders.set(r.id, {
         userId: r.id,
         responderType: r.role,
@@ -427,6 +429,7 @@ export class MemoryDispatchStore implements DispatchStore {
   }
 
   async listAllocatableResponders(): Promise<AllocatableResponder[]> {
+    const now = new Date();
     return Array.from(this.responders.values()).map((r) => ({
       userId: r.userId,
       responderType: r.responderType,
@@ -434,7 +437,11 @@ export class MemoryDispatchStore implements DispatchStore {
       operationalStatus: r.operationalStatus,
       currentLocation: r.currentLocation,
       currentGridId: r.currentGridId,
-      lastSeenAt: r.lastSeenAt,
+      lastSeenAt:
+        this.seededResponderIds.has(r.userId) &&
+        r.operationalStatus === 'AVAILABLE'
+          ? now
+          : r.lastSeenAt,
     }));
   }
 
@@ -491,6 +498,7 @@ export class MemoryDispatchStore implements DispatchStore {
   ): Promise<string[]> {
     const marked: string[] = [];
     for (const r of this.responders.values()) {
+      if (this.seededResponderIds.has(r.userId)) continue;
       if (
         r.operationalStatus !== 'OFFLINE' &&
         isHeartbeatStale(r.lastSeenAt, now, thresholdMs)

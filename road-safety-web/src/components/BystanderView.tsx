@@ -707,8 +707,16 @@ export function BystanderView() {
                 </p>
                 <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">
                   Incident {activeIncident.incidentId.slice(0, 8)} • Grid {activeIncident.gridId} •{' '}
-                  {activeIncident.alertedAmbulanceCount} ambulance(s) &amp;{' '}
-                  {activeIncident.alertedProfessionalCount} practitioner(s) alerted •{' '}
+                  {Math.max(
+                    activeIncident.alertedAmbulanceCount,
+                    detail?.assignedResponders.filter((r) => r.assignmentRole === 'PRIMARY_AMBULANCE').length ?? 0,
+                  )}{' '}
+                  ambulance(s) &amp;{' '}
+                  {Math.max(
+                    activeIncident.alertedProfessionalCount,
+                    detail?.assignedResponders.filter((r) => r.assignmentRole === 'FIRST_RESPONDER_PRO').length ?? 0,
+                  )}{' '}
+                  practitioner(s) alerted •{' '}
                   {isTerminal ? 'Final Time' : 'Elapsed'}{' '}
                   {String(Math.floor(elapsedSec / 60)).padStart(2, '0')}:
                   {String(elapsedSec % 60).padStart(2, '0')}
