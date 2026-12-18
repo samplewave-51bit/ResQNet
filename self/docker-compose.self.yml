@@ -1,0 +1,19 @@
+services:
+  self-api:
+    build:
+      context: .
+      dockerfile: self-api/Dockerfile
+    container_name: resqnet-self-api
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      DATABASE_URL: postgresql://roadsafety:roadsafety_dev_password@host.docker.internal:5432/roadsafety
+      REDIS_URL: redis://host.docker.internal:6379
+      ROAD_SAFETY_API_URL: http://host.docker.internal:3000
+      PUBLIC_BASE_URL: http://localhost:3001
+      CORS_ORIGIN: http://localhost:5174,http://localhost:5173
+      TELEPHONY_PROVIDER: mock
+    ports:
+      - "3001:3001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
