@@ -289,6 +289,46 @@ export function registerIncidentRoutes(
       }
 
       const data = parsed.data;
+      const rawIdemHeader = request.headers['x-idempotency-key'];
+      const externalRefId =
+        typeof rawIdemHeader === 'string' && rawIdemHeader.trim().length > 0
+          ? rawIdemHeader.trim().slice(0, 128)
+          : null;
+
+      if (externalRefId) {
+        const existing = await pool.query<{
+          id: string;
+          status: IncidentStatus;
+          grid_id: string;
+          bystander_session_hash: string | null;
+          reported_at: Date;
+        }>(
+          `SELECT id, status, grid_id, bystander_session_hash, reported_at
+           FROM incidents
+           WHERE external_ref_id = $1`,
+          [externalRefId],
+        );
+
+        if ((existing.rowCount ?? 0) > 0) {
+          const row = existing.rows[0];
+          const bystanderToken = app.signBystanderToken({
+            incidentId: row.id,
+            sessionHash: row.bystander_session_hash ?? crypto.randomBytes(24).toString('hex'),
+          });
+          return reply.code(200).send(
+            CreateIncidentResponseSchema.parse({
+              incidentId: row.id,
+              status: row.status,
+              gridId: row.grid_id,
+              bystanderToken,
+              reportedAt: row.reported_at.toISOString(),
+              alertedAmbulanceCount: 0,
+              alertedProfessionalCount: 0,
+            }),
+          );
+        }
+      }
+
       const gridId = getGridId(data.location);
       const sessionHash = crypto.randomBytes(24).toString('hex');
       const bystanderUserId =
@@ -303,26 +343,37 @@ export function registerIncidentRoutes(
         pool.query<{
           id: string;
           status: IncidentStatus;
+          grid_id: string;
+          bystander_session_hash: string | null;
           reported_at: Date;
+          was_inserted: boolean;
         }>(
           `WITH ins AS (
              INSERT INTO incidents (
                bystander_user_id, bystander_session_hash, bystander_phone_temp,
-               location, grid_id, status, severity_estimate, optional_details
+               location, grid_id, status, severity_estimate, optional_details, external_ref_id
              )
              VALUES (
                $1, $2, $3,
                ST_SetSRID(ST_MakePoint($4, $5), 4326)::geography,
-               $6, 'ALERTING', $7, $8::jsonb
+               $6, 'ALERTING', $7, $8::jsonb, $12
              )
-             RETURNING id, status, reported_at
+             ON CONFLICT (external_ref_id) WHERE external_ref_id IS NOT NULL DO NOTHING
+             RETURNING id, status, grid_id, bystander_session_hash, reported_at
            ),
            aud AS (
              INSERT INTO audit_logs (actor_id, actor_role, action, target_type, target_id, metadata, ip_address)
              SELECT $1, $9, 'INCIDENT_CREATED', 'INCIDENT', ins.id::text, $10::jsonb, $11
              FROM ins
            )
-           SELECT id, status, reported_at FROM ins`,
+           SELECT id, status, grid_id, bystander_session_hash, reported_at, TRUE AS was_inserted FROM ins
+           UNION ALL
+           SELECT id, status, grid_id, bystander_session_hash, reported_at, FALSE AS was_inserted
+           FROM incidents
+           WHERE $12::varchar IS NOT NULL
+             AND external_ref_id = $12::varchar
+             AND NOT EXISTS (SELECT 1 FROM ins)
+           LIMIT 1`,
           [
             bystanderUserId,
             sessionHash,
@@ -335,6 +386,7 @@ export function registerIncidentRoutes(
             request.authContext?.role ?? 'BYSTANDER',
             JSON.stringify({ gridId, severityEstimate: data.severityEstimate }),
             request.ip,
+            externalRefId,
           ],
         ),
         loadAllocatableResponders(pool, data.location),
@@ -343,8 +395,22 @@ export function registerIncidentRoutes(
       const incident = inserted.rows[0];
       const bystanderToken = app.signBystanderToken({
         incidentId: incident.id,
-        sessionHash,
+        sessionHash: incident.bystander_session_hash ?? sessionHash,
       });
+
+      if (!incident.was_inserted) {
+        return reply.code(200).send(
+          CreateIncidentResponseSchema.parse({
+            incidentId: incident.id,
+            status: incident.status,
+            gridId: incident.grid_id,
+            bystanderToken,
+            reportedAt: incident.reported_at.toISOString(),
+            alertedAmbulanceCount: 0,
+            alertedProfessionalCount: 0,
+          }),
+        );
+      }
 
       const plan = selectRespondersForIncident(data.location, responders);
       const approximateLocation = getApproximateLocation(data.location);
@@ -683,13 +749,21 @@ export function registerIncidentRoutes(
             }
           : null;
 
+      const sanitizedOptionalDetails =
+        inc.optional_details && !canViewSensitive
+          ? (() => {
+              const { sensitiveMedicalProfile: _stripped, ...publicDetails } = inc.optional_details;
+              return publicDetails;
+            })()
+          : (inc.optional_details ?? null);
+
       const responseBody = IncidentDetailResponseSchema.parse({
         id: inc.id,
         status: inc.status,
         gridId: inc.grid_id,
         location,
         severityEstimate: inc.severity_estimate ?? 'UNKNOWN',
-        optionalDetails: inc.optional_details ?? null,
+        optionalDetails: sanitizedOptionalDetails,
         bystanderContact,
         assignedResponders,
         media,

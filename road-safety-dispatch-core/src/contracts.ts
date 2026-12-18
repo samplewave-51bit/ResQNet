@@ -70,6 +70,16 @@ export const AuthResponseSchema = z.object({
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 
 // --- Incidents ---
+export const SensitiveMedicalProfileSchema = z.object({
+  riderName: z.string().trim().max(120),
+  bloodGroup: z.string().trim().max(16),
+  allergies: z.string().trim().max(500),
+  medicalConditions: z.string().trim().max(500),
+  vehicleType: z.string().trim().max(32),
+  vehiclePlate: z.string().trim().max(32),
+});
+export type SensitiveMedicalProfile = z.infer<typeof SensitiveMedicalProfileSchema>;
+
 export const OptionalIncidentDetailsSchema = z.object({
   vehicleCount: z.number().int().min(1).max(100).optional(),
   injuredCountEstimate: z.number().int().min(0).max(200).optional(),
@@ -79,6 +89,7 @@ export const OptionalIncidentDetailsSchema = z.object({
   roadBlocked: z.boolean().optional(),
   landmarkDescription: z.string().trim().max(300).optional(),
   notes: z.string().trim().max(1000).optional(),
+  sensitiveMedicalProfile: SensitiveMedicalProfileSchema.optional(),
 });
 export type OptionalIncidentDetails = z.infer<typeof OptionalIncidentDetailsSchema>;
 
