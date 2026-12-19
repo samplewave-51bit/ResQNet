@@ -1,10 +1,20 @@
 import { expect, test } from '@playwright/test';
 
+async function enterAppFromLaunchIntro(page: import('@playwright/test').Page) {
+  await expect(page.getByRole('button', { name: /Trigger Emergency SOS/i })).toBeVisible({
+    timeout: 8000,
+  });
+}
+
 test.describe('ResQNet End-to-End Emergency Flows', () => {
   test('1. Instant SOS without login + offline/3G media upload retry', async ({
     page,
   }) => {
     await page.goto('/');
+    await expect(
+      page.getByRole('dialog', { name: /ResQNet emergency portal launch/i }),
+    ).toBeVisible();
+    await enterAppFromLaunchIntro(page);
 
     await page.getByRole('button', { name: /Trigger Emergency SOS/i }).click();
     await expect(page.getByText(/SOS Live — Help Has Been Alerted/i)).toBeVisible();
@@ -34,6 +44,7 @@ test.describe('ResQNet End-to-End Emergency Flows', () => {
     page,
   }) => {
     await page.goto('/');
+    await enterAppFromLaunchIntro(page);
     await page.getByRole('button', { name: /Trigger Emergency SOS/i }).click();
     await expect(page.getByText(/SOS Live — Help Has Been Alerted/i)).toBeVisible();
 
@@ -52,6 +63,7 @@ test.describe('ResQNet End-to-End Emergency Flows', () => {
     page,
   }) => {
     await page.goto('/');
+    await enterAppFromLaunchIntro(page);
     await page.getByRole('button', { name: /Trigger Emergency SOS/i }).click();
     await expect(page.getByText(/SOS Live — Help Has Been Alerted/i)).toBeVisible();
 
