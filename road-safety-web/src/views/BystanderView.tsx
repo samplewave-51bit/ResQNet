@@ -378,7 +378,7 @@ export default function BystanderView() {
       });
     } catch (err) {
       addToast({
-        variant: 'error',
+        variant: 'danger',
         title: 'Could Not Cancel SOS',
         message: err instanceof Error ? err.message : 'Please try again.',
       });
@@ -689,7 +689,7 @@ export default function BystanderView() {
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {canTransitionIncident(incident.status, 'CANCELLED').ok && (
+            {canTransitionIncident(incident.status, 'CANCELLED') && (
               <Button
                 variant="danger"
                 disabled={cancelLoading}
