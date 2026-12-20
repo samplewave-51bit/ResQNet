@@ -888,7 +888,15 @@ export default function BystanderView() {
               {t.bystander.trackerTitle}
             </h2>
 
-            {incident.assignedResponders.length === 0 ? (
+            {incident.status === 'RESOLVED' ? (
+              <Alert variant="success">
+                Incident resolved — emergency response completed.
+              </Alert>
+            ) : incident.status === 'CANCELLED' || incident.status === 'FALSE_ALARM' ? (
+              <Alert variant="warning">
+                Incident closed ({incident.status.replace(/_/g, ' ')}).
+              </Alert>
+            ) : incident.assignedResponders.length === 0 ? (
               <Alert variant="info">{t.bystander.waitingResponder}</Alert>
             ) : (
               <div className="space-y-2.5">
