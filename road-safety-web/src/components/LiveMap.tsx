@@ -154,6 +154,23 @@ export function LiveMap({
       );
       marker.bindTooltip(`${r.name} • ${r.operationalStatus}`);
       marker.addTo(group);
+
+      if (incidentLocation && isBusy) {
+        L.polyline(
+          [
+            [r.currentLocation.latitude, r.currentLocation.longitude],
+            [incidentLocation.latitude, incidentLocation.longitude],
+          ],
+          {
+            color: '#0277BD',
+            weight: 3.5,
+            dashArray: '8 6',
+            opacity: 0.9,
+          },
+        )
+          .bindTooltip(`${r.name} → Crash Site`)
+          .addTo(group);
+      }
     }
 
     if (approximateLocation && !incidentLocation) {

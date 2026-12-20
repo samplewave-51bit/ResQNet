@@ -198,8 +198,24 @@ export default function BystanderView() {
     };
 
     const unsub = wsClient.subscribe((event) => {
-      if (
-        (event.type === 'incident.updated' || event.type === 'responder.location') &&
+      if (event.type === 'responder.location' && event.incidentId === session.incidentId) {
+        setIncident((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            assignedResponders: prev.assignedResponders.map((r) =>
+              r.responderId === event.responderId
+                ? {
+                    ...r,
+                    currentLocation: event.location,
+                    operationalStatus: event.operationalStatus,
+                  }
+                : r,
+            ),
+          };
+        });
+      } else if (
+        event.type === 'incident.updated' &&
         event.incidentId === session.incidentId
       ) {
         refresh();

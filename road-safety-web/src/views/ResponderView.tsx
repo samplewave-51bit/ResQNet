@@ -279,27 +279,82 @@ export default function ResponderView() {
     if (!token || !user) return;
     if (operationalStatus === 'OFFLINE' || operationalStatus === 'MAINTENANCE') return;
 
-    const sendHeartbeat = () => {
-      wsClient.send({ type: 'responder.heartbeat', location: myLocation });
+    const sendLocationUpdate = (loc: Coordinates) => {
+      wsClient.send({ type: 'responder.heartbeat', location: loc });
       apiClient
-        .updateResponderLocation(myLocation, token)
+        .updateResponderLocation(loc, token)
         .then((res) => setLastHeartbeatAt(res.lastSeenAt))
         .catch(() => undefined);
     };
+
+    const sendHeartbeat = () => sendLocationUpdate(myLocation);
 
     const timer = window.setInterval(sendHeartbeat, 12_000);
     return () => window.clearInterval(timer);
   }, [token, user, operationalStatus, myLocation]);
 
+  // Simulate live route movement toward the crash pin while EN_ROUTE
+  useEffect(() => {
+    if (!token || !activeIncident || activeIncident.status !== 'EN_ROUTE') return;
+
+    const target = activeIncident.location;
+    const stepTimer = window.setInterval(() => {
+      setMyLocation((prev) => {
+        const dLat = target.latitude - prev.latitude;
+        const dLng = target.longitude - prev.longitude;
+        const closeEnough = Math.abs(dLat) < 0.00025 && Math.abs(dLng) < 0.00025;
+        const nextLoc: Coordinates = closeEnough
+          ? {
+              latitude: target.latitude,
+              longitude: target.longitude,
+              accuracyMeters: 5,
+            }
+          : {
+              latitude: Number((prev.latitude + dLat * 0.25).toFixed(6)),
+              longitude: Number((prev.longitude + dLng * 0.25).toFixed(6)),
+              accuracyMeters: 6,
+            };
+
+        wsClient.send({ type: 'responder.heartbeat', location: nextLoc });
+        apiClient
+          .updateResponderLocation(nextLoc, token)
+          .then((res) => setLastHeartbeatAt(res.lastSeenAt))
+          .catch(() => undefined);
+
+        return nextLoc;
+      });
+    }, 2_500);
+
+    return () => window.clearInterval(stepTimer);
+  }, [token, activeIncident?.id, activeIncident?.status, activeIncident?.location]);
+
   const handleManualHeartbeat = async () => {
     if (!token) return;
-    const jittered: Coordinates = {
-      latitude: Number((myLocation.latitude + 0.0003).toFixed(6)),
-      longitude: Number((myLocation.longitude + 0.0002).toFixed(6)),
-      accuracyMeters: 8,
-    };
-    setMyLocation(jittered);
-    const res = await apiClient.updateResponderLocation(jittered, token);
+    let nextLoc: Coordinates;
+    if (
+      activeIncident &&
+      (activeIncident.status === 'DISPATCHED' || activeIncident.status === 'EN_ROUTE')
+    ) {
+      const dLat = activeIncident.location.latitude - myLocation.latitude;
+      const dLng = activeIncident.location.longitude - myLocation.longitude;
+      nextLoc =
+        Math.abs(dLat) < 0.00025 && Math.abs(dLng) < 0.00025
+          ? { ...activeIncident.location, accuracyMeters: 5 }
+          : {
+              latitude: Number((myLocation.latitude + dLat * 0.35).toFixed(6)),
+              longitude: Number((myLocation.longitude + dLng * 0.35).toFixed(6)),
+              accuracyMeters: 6,
+            };
+    } else {
+      nextLoc = {
+        latitude: Number((myLocation.latitude + 0.0003).toFixed(6)),
+        longitude: Number((myLocation.longitude + 0.0002).toFixed(6)),
+        accuracyMeters: 8,
+      };
+    }
+    setMyLocation(nextLoc);
+    wsClient.send({ type: 'responder.heartbeat', location: nextLoc });
+    const res = await apiClient.updateResponderLocation(nextLoc, token);
     setLastHeartbeatAt(res.lastSeenAt);
   };
 
@@ -364,6 +419,19 @@ export default function ResponderView() {
         token,
         activeIncident.version,
       );
+      if (nextStatus === 'ARRIVED_ON_SCENE') {
+        const arrivedLoc: Coordinates = {
+          latitude: activeIncident.location.latitude,
+          longitude: activeIncident.location.longitude,
+          accuracyMeters: 5,
+        };
+        setMyLocation(arrivedLoc);
+        wsClient.send({ type: 'responder.heartbeat', location: arrivedLoc });
+        await apiClient
+          .updateResponderLocation(arrivedLoc, token)
+          .then((locRes) => setLastHeartbeatAt(locRes.lastSeenAt))
+          .catch(() => undefined);
+      }
       const detail = await apiClient.getIncident(activeIncident.id, { token });
       setActiveIncident(detail);
       setOperationalStatus(res.responderStatus);
