@@ -7,6 +7,7 @@ import {
   BENGALURU_DEFAULT_CENTER,
 } from '@samplewave-51bit/dispatch-core';
 import type { RepositioningRecommendation } from '../types/optimization';
+import { fetchRoadRoute } from '../services/routing';
 
 interface LiveMapProps {
   center?: Coordinates;
@@ -38,6 +39,7 @@ export function LiveMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const routeGroupRef = useRef<L.LayerGroup | null>(null);
   const onPinDropRef = useRef(onPinDrop);
   onPinDropRef.current = onPinDrop;
 
@@ -62,8 +64,10 @@ export function LiveMap({
       }).addTo(map);
 
       const group = L.layerGroup().addTo(map);
+      const routeGroup = L.layerGroup().addTo(map);
       mapRef.current = map;
       layerGroupRef.current = group;
+      routeGroupRef.current = routeGroup;
     } catch {
       // Gracefully handle non-layout environments such as jsdom tests
     }
@@ -73,6 +77,7 @@ export function LiveMap({
         mapRef.current.remove();
         mapRef.current = null;
         layerGroupRef.current = null;
+        routeGroupRef.current = null;
       }
     };
   }, []);
@@ -154,23 +159,6 @@ export function LiveMap({
       );
       marker.bindTooltip(`${r.name} • ${r.operationalStatus}`);
       marker.addTo(group);
-
-      if (incidentLocation && isBusy) {
-        L.polyline(
-          [
-            [r.currentLocation.latitude, r.currentLocation.longitude],
-            [incidentLocation.latitude, incidentLocation.longitude],
-          ],
-          {
-            color: '#0277BD',
-            weight: 3.5,
-            dashArray: '8 6',
-            opacity: 0.9,
-          },
-        )
-          .bindTooltip(`${r.name} → Crash Site`)
-          .addTo(group);
-      }
     }
 
     if (approximateLocation && !incidentLocation) {
@@ -197,6 +185,61 @@ export function LiveMap({
       pin.addTo(group);
     }
   }, [grids, responders, incidentLocation, approximateLocation, repositioningVectors]);
+
+  // Road-following route polyline (OSRM driving route with straight-line fallback)
+  useEffect(() => {
+    const routeGroup = routeGroupRef.current;
+    if (!routeGroup) return;
+    routeGroup.clearLayers();
+
+    if (!incidentLocation) return;
+
+    const activeResponders = responders.filter(
+      (r) =>
+        r.currentLocation &&
+        (r.operationalStatus === 'DISPATCHED' ||
+          r.operationalStatus === 'EN_ROUTE_TO_SCENE' ||
+          r.operationalStatus === 'ON_SCENE' ||
+          r.operationalStatus === 'TRANSPORTING'),
+    );
+    if (activeResponders.length === 0) return;
+
+    const controller = new AbortController();
+
+    for (const r of activeResponders) {
+      if (!r.currentLocation) continue;
+      void fetchRoadRoute(r.currentLocation, incidentLocation, controller.signal).then(
+        (route) => {
+          if (controller.signal.aborted || !routeGroupRef.current) return;
+          const km = (route.distanceMeters / 1000).toFixed(1);
+          const mins = Math.max(1, Math.round(route.durationSeconds / 60));
+          const label = `${r.name} → Crash Site (${km} km • ~${mins} min)`;
+
+          // Outer casing for Ola/Uber-style road contrast
+          L.polyline(route.points, {
+            color: '#01579B',
+            weight: 7,
+            opacity: 0.35,
+            lineCap: 'round',
+            lineJoin: 'round',
+          }).addTo(routeGroupRef.current);
+
+          L.polyline(route.points, {
+            color: '#0288D1',
+            weight: 4,
+            opacity: 0.95,
+            lineCap: 'round',
+            lineJoin: 'round',
+            dashArray: route.isFallback ? '8 6' : undefined,
+          })
+            .bindTooltip(label)
+            .addTo(routeGroupRef.current);
+        },
+      );
+    }
+
+    return () => controller.abort();
+  }, [responders, incidentLocation]);
 
   useEffect(() => {
     const map = mapRef.current;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Ambulance,
@@ -45,6 +45,7 @@ import { useTranslation } from '../i18n/useTranslation';
 import { simStore } from '../mocks/simStore';
 import { playUrgentAlertTone } from '../services/alertAudio';
 import { ApiRequestError, apiClient } from '../services/api';
+import { fetchRoadRoute } from '../services/routing';
 import { wsClient } from '../services/ws';
 
 const USE_MOCK = (import.meta.env.VITE_USE_MOCK_API ?? 'true') !== 'false';
@@ -320,27 +321,55 @@ export default function ResponderView() {
     return () => window.clearInterval(timer);
   }, [token, user, operationalStatus, myLocation]);
 
-  // Simulate live route movement toward the crash pin while EN_ROUTE
+  const myLocationRef = useRef(myLocation);
+  myLocationRef.current = myLocation;
+
+  // Follow real OSRM road waypoints toward the crash pin while EN_ROUTE
   useEffect(() => {
     if (!token || !activeIncident || activeIncident.status !== 'EN_ROUTE') return;
 
+    const controller = new AbortController();
     const target = activeIncident.location;
+    let waypoints: Array<[number, number]> = [];
+    let waypointIndex = 1;
+
+    void fetchRoadRoute(myLocationRef.current, target, controller.signal).then((route) => {
+      if (!controller.signal.aborted && route.points.length >= 2) {
+        waypoints = route.points;
+        waypointIndex = 1;
+      }
+    });
+
     const stepTimer = window.setInterval(() => {
       setMyLocation((prev) => {
-        const dLat = target.latitude - prev.latitude;
-        const dLng = target.longitude - prev.longitude;
-        const closeEnough = Math.abs(dLat) < 0.00025 && Math.abs(dLng) < 0.00025;
-        const nextLoc: Coordinates = closeEnough
-          ? {
-              latitude: target.latitude,
-              longitude: target.longitude,
-              accuracyMeters: 5,
-            }
-          : {
-              latitude: Number((prev.latitude + dLat * 0.25).toFixed(6)),
-              longitude: Number((prev.longitude + dLng * 0.25).toFixed(6)),
-              accuracyMeters: 6,
-            };
+        let nextLoc: Coordinates;
+
+        if (waypoints.length >= 2 && waypointIndex < waypoints.length) {
+          const stride = Math.max(1, Math.ceil(waypoints.length / 10));
+          const idx = Math.min(waypoints.length - 1, waypointIndex);
+          const [lat, lng] = waypoints[idx]!;
+          waypointIndex = idx + stride;
+          nextLoc = {
+            latitude: Number(lat.toFixed(6)),
+            longitude: Number(lng.toFixed(6)),
+            accuracyMeters: 5,
+          };
+        } else {
+          const dLat = target.latitude - prev.latitude;
+          const dLng = target.longitude - prev.longitude;
+          const closeEnough = Math.abs(dLat) < 0.00025 && Math.abs(dLng) < 0.00025;
+          nextLoc = closeEnough
+            ? {
+                latitude: target.latitude,
+                longitude: target.longitude,
+                accuracyMeters: 5,
+              }
+            : {
+                latitude: Number((prev.latitude + dLat * 0.25).toFixed(6)),
+                longitude: Number((prev.longitude + dLng * 0.25).toFixed(6)),
+                accuracyMeters: 6,
+              };
+        }
 
         wsClient.send({ type: 'responder.heartbeat', location: nextLoc });
         apiClient
@@ -352,7 +381,10 @@ export default function ResponderView() {
       });
     }, 2_500);
 
-    return () => window.clearInterval(stepTimer);
+    return () => {
+      controller.abort();
+      window.clearInterval(stepTimer);
+    };
   }, [token, activeIncident?.id, activeIncident?.status, activeIncident?.location]);
 
   const handleManualHeartbeat = async () => {
