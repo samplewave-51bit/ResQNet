@@ -323,6 +323,7 @@ export default function ResponderView() {
 
   const myLocationRef = useRef(myLocation);
   myLocationRef.current = myLocation;
+  const advanceIncidentRef = useRef<(nextStatus: IncidentStatus) => Promise<void>>(async () => undefined);
 
   // Follow real OSRM road waypoints toward the crash pin while EN_ROUTE
   useEffect(() => {
@@ -332,6 +333,7 @@ export default function ResponderView() {
     const target = activeIncident.location;
     let waypoints: Array<[number, number]> = [];
     let waypointIndex = 1;
+    let arrivedTriggered = false;
 
     void fetchRoadRoute(myLocationRef.current, target, controller.signal).then((route) => {
       if (!controller.signal.aborted && route.points.length >= 2) {
@@ -341,44 +343,58 @@ export default function ResponderView() {
     });
 
     const stepTimer = window.setInterval(() => {
-      setMyLocation((prev) => {
-        let nextLoc: Coordinates;
+      if (arrivedTriggered) return;
 
-        if (waypoints.length >= 2 && waypointIndex < waypoints.length) {
-          const stride = Math.max(1, Math.ceil(waypoints.length / 10));
-          const idx = Math.min(waypoints.length - 1, waypointIndex);
-          const [lat, lng] = waypoints[idx]!;
-          waypointIndex = idx + stride;
-          nextLoc = {
-            latitude: Number(lat.toFixed(6)),
-            longitude: Number(lng.toFixed(6)),
-            accuracyMeters: 5,
-          };
-        } else {
-          const dLat = target.latitude - prev.latitude;
-          const dLng = target.longitude - prev.longitude;
-          const closeEnough = Math.abs(dLat) < 0.00025 && Math.abs(dLng) < 0.00025;
-          nextLoc = closeEnough
-            ? {
-                latitude: target.latitude,
-                longitude: target.longitude,
-                accuracyMeters: 5,
-              }
-            : {
-                latitude: Number((prev.latitude + dLat * 0.25).toFixed(6)),
-                longitude: Number((prev.longitude + dLng * 0.25).toFixed(6)),
-                accuracyMeters: 6,
-              };
-        }
+      const prev = myLocationRef.current;
+      let nextLoc: Coordinates;
+      let reached = false;
 
-        wsClient.send({ type: 'responder.heartbeat', location: nextLoc });
-        apiClient
-          .updateResponderLocation(nextLoc, token)
-          .then((res) => setLastHeartbeatAt(res.lastSeenAt))
-          .catch(() => undefined);
+      if (waypoints.length >= 2 && waypointIndex < waypoints.length) {
+        const stride = Math.max(1, Math.ceil(waypoints.length / 10));
+        const idx = Math.min(waypoints.length - 1, waypointIndex);
+        const [lat, lng] = waypoints[idx]!;
+        waypointIndex = idx + stride;
+        reached = idx >= waypoints.length - 1;
+        nextLoc = reached
+          ? {
+              latitude: target.latitude,
+              longitude: target.longitude,
+              accuracyMeters: 5,
+            }
+          : {
+              latitude: Number(lat.toFixed(6)),
+              longitude: Number(lng.toFixed(6)),
+              accuracyMeters: 5,
+            };
+      } else {
+        const dLat = target.latitude - prev.latitude;
+        const dLng = target.longitude - prev.longitude;
+        reached = Math.abs(dLat) < 0.00025 && Math.abs(dLng) < 0.00025;
+        nextLoc = reached
+          ? {
+              latitude: target.latitude,
+              longitude: target.longitude,
+              accuracyMeters: 5,
+            }
+          : {
+              latitude: Number((prev.latitude + dLat * 0.25).toFixed(6)),
+              longitude: Number((prev.longitude + dLng * 0.25).toFixed(6)),
+              accuracyMeters: 6,
+            };
+      }
 
-        return nextLoc;
-      });
+      setMyLocation(nextLoc);
+      wsClient.send({ type: 'responder.heartbeat', location: nextLoc });
+      apiClient
+        .updateResponderLocation(nextLoc, token)
+        .then((res) => setLastHeartbeatAt(res.lastSeenAt))
+        .catch(() => undefined);
+
+      if (reached && !arrivedTriggered) {
+        arrivedTriggered = true;
+        window.clearInterval(stepTimer);
+        void advanceIncidentRef.current('ARRIVED_ON_SCENE');
+      }
     }, 2_500);
 
     return () => {
@@ -523,6 +539,7 @@ export default function ResponderView() {
       setActionLoading(false);
     }
   };
+  advanceIncidentRef.current = handleAdvanceIncident;
 
   const handleRefreshMedia = async () => {
     if (!token || !activeIncident) return;
