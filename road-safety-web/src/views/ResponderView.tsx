@@ -275,6 +275,33 @@ export default function ResponderView() {
     return unsub;
   }, [user, token, isAssigned, activeIncident?.id]);
 
+  // Keep active incident subscribed over WS + 10s polling fallback so victim details & version stay in sync
+  useEffect(() => {
+    if (!token || !user || !activeIncident?.id) return;
+    let active = true;
+    const incidentId = activeIncident.id;
+
+    wsClient.send({ type: 'subscribe.incident', incidentId });
+
+    const syncIncident = () => {
+      apiClient
+        .getIncident(incidentId, { token })
+        .then((detail) => {
+          if (!active) return;
+          setActiveIncident(detail);
+          const me = detail.assignedResponders.find((r) => r.responderId === user.id);
+          if (me) setOperationalStatus(me.operationalStatus);
+        })
+        .catch(() => undefined);
+    };
+
+    const pollTimer = window.setInterval(syncIncident, 10_000);
+    return () => {
+      active = false;
+      window.clearInterval(pollTimer);
+    };
+  }, [token, user, activeIncident?.id]);
+
   useEffect(() => {
     if (!token || !user) return;
     if (operationalStatus === 'OFFLINE' || operationalStatus === 'MAINTENANCE') return;
@@ -413,12 +440,28 @@ export default function ResponderView() {
     setActionLoading(true);
     setStatusError(null);
     try {
-      const res = await apiClient.updateIncidentStatus(
-        activeIncident.id,
-        nextStatus,
-        token,
-        activeIncident.version,
-      );
+      let res;
+      try {
+        res = await apiClient.updateIncidentStatus(
+          activeIncident.id,
+          nextStatus,
+          token,
+          activeIncident.version,
+        );
+      } catch (err) {
+        if (err instanceof ApiRequestError && err.code === 'STALE_VERSION') {
+          const latest = await apiClient.getIncident(activeIncident.id, { token });
+          setActiveIncident(latest);
+          res = await apiClient.updateIncidentStatus(
+            latest.id,
+            nextStatus,
+            token,
+            latest.version,
+          );
+        } else {
+          throw err;
+        }
+      }
       if (nextStatus === 'ARRIVED_ON_SCENE') {
         const arrivedLoc: Coordinates = {
           latitude: activeIncident.location.latitude,
@@ -826,6 +869,34 @@ export default function ResponderView() {
                   ? ` • ${activeIncident.optionalDetails.landmarkDescription}`
                   : ''}
               </div>
+
+              {activeIncident.optionalDetails && (
+                <div className="flex flex-wrap gap-1.5 pt-1 text-xs">
+                  {activeIncident.optionalDetails.vehicleCount !== undefined && (
+                    <StatusPill label={`Vehicles: ${activeIncident.optionalDetails.vehicleCount}`} />
+                  )}
+                  {activeIncident.optionalDetails.injuredCountEstimate !== undefined && (
+                    <StatusPill label={`Injured: ${activeIncident.optionalDetails.injuredCountEstimate}`} tone="warning" />
+                  )}
+                  {activeIncident.optionalDetails.victimsTrapped && (
+                    <StatusPill label="Trapped Victims" tone="danger" />
+                  )}
+                  {activeIncident.optionalDetails.victimsUnconscious && (
+                    <StatusPill label="Unconscious" tone="danger" />
+                  )}
+                  {activeIncident.optionalDetails.fireOrFuelLeak && (
+                    <StatusPill label="Fire / Fuel Leak" tone="danger" />
+                  )}
+                  {activeIncident.optionalDetails.roadBlocked && (
+                    <StatusPill label="Road Blocked" tone="warning" />
+                  )}
+                  {activeIncident.optionalDetails.notes && (
+                    <p className="w-full text-[var(--color-text)]">
+                      Notes: {activeIncident.optionalDetails.notes}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Progression Buttons */}
