@@ -79,7 +79,7 @@ npm run dev
 
 ---
 
-## Evaluator Walkthrough (End-to-End Flow)
+## Walkthrough (End-to-End Flow)
 
 1. **Activate a Responder:**
    - Open `http://localhost:5173/responder` and sign in as **`amb1@roadsafety.local`** / **`Responder@123!`** (or click **Demo Ambulance 01 (Seeded)**).
