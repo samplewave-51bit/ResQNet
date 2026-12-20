@@ -10,11 +10,14 @@
 | :--- | :--- | :--- |
 | [`road-safety-dispatch-core/`](./road-safety-dispatch-core) | Shared domain contracts, H3 grid math, responder allocation scoring & state machines (`@samplewave-51bit/dispatch-core@0.1.2`) | TypeScript, Zod, `h3-js`, Vitest |
 | [`road-safety-api/`](./road-safety-api) | Modular monolith backend API, atomic dispatch, WebSocket gateway, private media pipeline & heartbeat worker | Node 20, Fastify 5, TypeScript, PostgreSQL/PostGIS, MinIO/S3, Redis |
-| [`road-safety-web/`](./road-safety-web) | Bystander SOS, responder & ops PWA (see [`MEMBER_1_FRONTEND_README.md`](./MEMBER_1_FRONTEND_README.md)) | React, TypeScript, Vite |
+| [`road-safety-web/`](./road-safety-web) | Bystander SOS, responder OSRM route tracking & ops PWA | React, TypeScript, Vite, Tailwind, Leaflet |
+| [`road-safety-optimization/`](./road-safety-optimization) | ETA prediction, triage severity modeling & MILP ambulance fleet rebalancing | Python, scikit-learn, SciPy (`milp`), `h3` |
 
-Additional team guides:
-- [`MEMBER_1_FRONTEND_README.md`](./MEMBER_1_FRONTEND_README.md)
-- [`MEMBER_2_BACKEND_README.md`](./MEMBER_2_BACKEND_README.md)
+Module guides:
+- [`road-safety-dispatch-core/README.md`](./road-safety-dispatch-core/README.md)
+- [`road-safety-api/README.md`](./road-safety-api/README.md)
+- [`road-safety-web/README.md`](./road-safety-web/README.md)
+- [`road-safety-optimization/README.md`](./road-safety-optimization/README.md)
 
 ---
 
@@ -24,6 +27,7 @@ Additional team guides:
 - **Double-Lock Atomic Acceptance (`POST /api/v1/incidents/:id/accept`):** Combines PostgreSQL `SELECT ... FOR UPDATE` with the partial unique index `uniq_active_primary_ambulance` so concurrent ambulance accepts yield `1 x 200 OK` and `N x 409 CONFLICT_ALREADY_CLAIMED`.
 - **Zero-Leak Privacy & Private Media:** `GET /api/v1/incidents/:id` enforces `canViewSensitiveIncidentDetails()` to strip bystander contact info, mask exact coordinates via `getApproximateLocation()`, and withhold short-lived S3/MinIO signed GET URLs from unauthorized callers.
 - **Grid Readiness & Stale-Heartbeat Worker:** Tracks H3 resolution-8 zones (seeded for Bengaluru corridors) and emits `grid.understaffed` over WebSocket (`ops` room) when any `HIGH` or `MEDIUM` risk grid drops below 2 `AVAILABLE` ambulances.
+- **OSRM Road-Following Route & Auto-Arrival:** Streams live responder GPS over WebSocket, renders driving routes across Bystander and Responder Leaflet maps, and automatically transitions `EN_ROUTE` → `ARRIVED_ON_SCENE` upon reaching the incident coordinates.
 
 ---
 
