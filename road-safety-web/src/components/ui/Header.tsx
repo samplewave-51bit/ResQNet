@@ -45,7 +45,6 @@ export function Header() {
         {t.brand.skipToContent}
       </a>
 
-      {/* GIGW Accessibility & Language Bar */}
       <div className="border-b border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-4 py-1.5 text-xs">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
           <span className="font-medium text-[var(--color-text-secondary)]">
@@ -102,10 +101,8 @@ export function Header() {
         </div>
       </div>
 
-      {/* Main Brand & Role Navigation */}
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <NavLink to="/" className="flex items-center gap-3">
-          {/* National Emblem / Government Shield Placeholder */}
           <svg
             width="38"
             height="38"
