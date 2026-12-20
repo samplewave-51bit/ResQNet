@@ -3,9 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './index.css';
 
+const USE_MOCK = (import.meta.env.VITE_USE_MOCK_API ?? 'true') !== 'false';
+
 async function enableMocking() {
-  const useMock = (import.meta.env.VITE_USE_MOCK_API ?? 'true') !== 'false';
-  if (!useMock) return;
+  if (!USE_MOCK) return;
   const { worker } = await import('./mocks/browser');
   await worker.start({
     onUnhandledRequest: 'bypass',
@@ -13,7 +14,7 @@ async function enableMocking() {
   });
 }
 
-if (import.meta.env.PROD) {
+if (import.meta.env.PROD && !USE_MOCK) {
   import('virtual:pwa-register')
     .then(({ registerSW }) => {
       registerSW({ immediate: true });

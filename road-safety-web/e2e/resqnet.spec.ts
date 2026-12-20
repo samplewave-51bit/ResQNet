@@ -10,7 +10,7 @@ test.describe('ResQNet End-to-End Emergency Flows', () => {
   test('1. Instant SOS without login + offline/3G media upload retry', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(
       page.getByRole('dialog', { name: /ResQNet emergency portal launch/i }),
     ).toBeVisible();
@@ -43,7 +43,7 @@ test.describe('ResQNet End-to-End Emergency Flows', () => {
   test('2. Ambulance alert -> Accept -> 409 Conflict race simulation', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await enterAppFromLaunchIntro(page);
     await page.getByRole('button', { name: /Trigger Emergency SOS/i }).click();
     await expect(page.getByText(/SOS Live — Help Has Been Alerted/i)).toBeVisible();
@@ -62,7 +62,7 @@ test.describe('ResQNet End-to-End Emergency Flows', () => {
   test('3. Live status progression (DISPATCHED -> RESOLVED) + Ops <2 grid warning', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await enterAppFromLaunchIntro(page);
     await page.getByRole('button', { name: /Trigger Emergency SOS/i }).click();
     await expect(page.getByText(/SOS Live — Help Has Been Alerted/i)).toBeVisible();
