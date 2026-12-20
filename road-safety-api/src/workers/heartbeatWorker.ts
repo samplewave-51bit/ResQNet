@@ -8,6 +8,7 @@ export async function sweepStaleResponders(
   pool: Pool,
   emitToOps: (event: WsServerEvent) => void,
 ): Promise<number> {
+  const preserveSeededDemoFleet = process.env.NODE_ENV === 'development';
   const staleRes = await pool.query<{ user_id: string }>(
     `UPDATE responder_profiles rp
      SET operational_status = 'OFFLINE'
@@ -17,6 +18,22 @@ export async function sweepStaleResponders(
          SELECT 1 FROM incident_assignments ia
          WHERE ia.responder_id = rp.user_id AND ia.status = 'ACTIVE'
        )
+       ${
+         preserveSeededDemoFleet
+           ? `AND NOT EXISTS (
+         SELECT 1 FROM users u
+         WHERE u.id = rp.user_id
+           AND u.email IN (
+             'amb1@roadsafety.local',
+             'amb2@roadsafety.local',
+             'amb3@roadsafety.local',
+             'amb4@roadsafety.local',
+             'amb5@roadsafety.local',
+             'pro1@roadsafety.local'
+           )
+       )`
+           : ''
+       }
      RETURNING rp.user_id`,
   );
 
