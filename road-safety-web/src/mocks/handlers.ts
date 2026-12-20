@@ -246,12 +246,7 @@ export const handlers = [
   http.post('/api/v1/incidents/:id/status', async ({ params, request }) => {
     const id = String(params.id);
     const user = simStore.getUserByToken(request.headers.get('authorization'));
-    if (!user) {
-      return HttpResponse.json(
-        { code: 'UNAUTHORIZED', message: 'Authentication required' },
-        { status: 401 },
-      );
-    }
+    const bystanderToken = extractBystanderToken(request);
     const raw = await request.json();
     const parsed = UpdateIncidentStatusRequestSchema.safeParse(raw);
     if (!parsed.success) {
@@ -260,16 +255,29 @@ export const handlers = [
         { status: 400 },
       );
     }
-    const res = simStore.updateIncidentStatus(id, parsed.data.status, user.id);
+
+    const canBystanderCancel =
+      parsed.data.status === 'CANCELLED' && Boolean(bystanderToken);
+
+    if (!user && !canBystanderCancel) {
+      return HttpResponse.json(
+        { code: 'UNAUTHORIZED', message: 'Authentication required' },
+        { status: 401 },
+      );
+    }
+
+    const actorId = user?.id ?? 'bystander';
+    const res = simStore.updateIncidentStatus(id, parsed.data.status, actorId);
     if (!res.ok) {
       return HttpResponse.json(
         { code: res.code, message: res.message },
         { status: res.status },
       );
     }
-    const responderStatus =
-      res.data.assignedResponders.find((r) => r.responderId === user.id)
-        ?.operationalStatus ?? 'AVAILABLE';
+    const responderStatus = user
+      ? (res.data.assignedResponders.find((r) => r.responderId === user.id)
+          ?.operationalStatus ?? 'AVAILABLE')
+      : 'AVAILABLE';
     return HttpResponse.json({
       incidentId: res.data.id,
       status: res.data.status,

@@ -759,10 +759,7 @@ export function registerIncidentRoutes(
   app.post(
     '/api/v1/incidents/:id/status',
     {
-      preHandler: [
-        app.authenticateUser,
-        requireRoles(['AMBULANCE', 'PROFESSIONAL', 'ADMIN']),
-      ],
+      preHandler: [app.authenticateUserOrBystander],
     },
     async (request, reply) => {
       const paramsParsed = IncidentIdParamSchema.safeParse(request.params);
@@ -778,20 +775,34 @@ export function registerIncidentRoutes(
         });
       }
 
-      if (request.authContext?.kind !== 'USER') {
-        throw new ForbiddenError('User authentication required');
+      const auth = request.authContext;
+      if (!auth) {
+        throw new ForbiddenError('Authentication required');
       }
 
-      const { userId, role } = request.authContext;
+      const actorId = auth.kind === 'USER' ? auth.userId : null;
+      const actorRole = auth.role;
       const { status: targetStatus, expectedVersion, reason } = bodyParsed.data;
+
+      if (auth.kind === 'BYSTANDER' || (auth.kind === 'USER' && auth.role === 'BYSTANDER')) {
+        if (targetStatus !== 'CANCELLED') {
+          throw new ForbiddenError('Bystanders can only cancel their own incident');
+        }
+        if (auth.kind === 'BYSTANDER' && auth.incidentId !== incidentId) {
+          throw new ForbiddenError('Bystander token does not match this incident');
+        }
+      } else if (!['AMBULANCE', 'PROFESSIONAL', 'ADMIN'].includes(auth.role)) {
+        throw new ForbiddenError('Insufficient permissions to update incident status');
+      }
 
       const updated = await withTransaction(pool, async (client) => {
         const incRes = await client.query<{
           id: string;
           status: IncidentStatus;
           version: number;
+          bystander_user_id: string | null;
         }>(
-          `SELECT id, status, version
+          `SELECT id, status, version, bystander_user_id
            FROM incidents
            WHERE id = $1
            FOR UPDATE`,
@@ -804,11 +815,15 @@ export function registerIncidentRoutes(
 
         const incident = incRes.rows[0];
 
-        if (role !== 'ADMIN') {
+        if (auth.kind === 'USER' && auth.role === 'BYSTANDER') {
+          if (incident.bystander_user_id !== auth.userId) {
+            throw new ForbiddenError('Only the incident creator can cancel this SOS');
+          }
+        } else if (auth.kind === 'USER' && auth.role !== 'ADMIN') {
           const assignRes = await client.query(
             `SELECT 1 FROM incident_assignments
              WHERE incident_id = $1 AND responder_id = $2 AND status = 'ACTIVE'`,
-            [incidentId, userId],
+            [incidentId, auth.userId],
           );
           if ((assignRes.rowCount ?? 0) === 0) {
             throw new ForbiddenError(
@@ -872,8 +887,8 @@ export function registerIncidentRoutes(
         }
 
         await insertAuditLog(client, {
-          actorId: userId,
-          actorRole: role,
+          actorId,
+          actorRole,
           action: 'INCIDENT_STATUS_UPDATED',
           targetType: 'INCIDENT',
           targetId: incidentId,
