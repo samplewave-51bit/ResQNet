@@ -914,13 +914,25 @@ export function registerIncidentRoutes(
         await escalationScheduler.clearIncident(incidentId);
       }
 
-      app.wsGateway.emitToIncident(incidentId, {
-        type: 'incident.updated',
+      const updatedEvent = {
+        type: 'incident.updated' as const,
         incidentId,
         status: updated.status,
         version: updated.version,
         updatedAt: new Date().toISOString(),
-      });
+      };
+      app.wsGateway.emitToIncident(incidentId, updatedEvent);
+
+      if (updated.status === 'CANCELLED' || updated.status === 'FALSE_ALARM') {
+        const respondersRes = await pool.query<{ user_id: string }>(
+          `SELECT user_id FROM responder_profiles
+           WHERE verification_status = 'VERIFIED'
+             AND operational_status IN ('AVAILABLE', 'DISPATCHED', 'EN_ROUTE_TO_SCENE')`,
+        );
+        for (const row of respondersRes.rows) {
+          app.wsGateway.emitToResponder(row.user_id, updatedEvent);
+        }
+      }
 
       try {
         await runGridReadinessCheck(pool, app.wsGateway.emitToOps, (count) =>

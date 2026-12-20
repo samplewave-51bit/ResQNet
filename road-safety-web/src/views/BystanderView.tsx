@@ -367,10 +367,7 @@ export default function BystanderView() {
         session.bystanderToken,
         incident.version,
       );
-      const refreshed = await apiClient.getIncident(session.incidentId, {
-        bystanderToken: session.bystanderToken,
-      });
-      setIncident(refreshed);
+      handleResetSession();
       addToast({
         variant: 'info',
         title: 'SOS Cancelled',
