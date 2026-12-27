@@ -1735,23 +1735,19 @@ export function IsometricHeroCanvas({
     >
       <div className="mx-auto px-4 py-6 sm:px-6 lg:py-8">
         <div className="grid items-center gap-6 lg:grid-cols-12">
-          {/* Left Column: Hero Copy & Actions */}
           <div className="lg:col-span-5 space-y-5">{children}</div>
 
-          {/* Right Column: Separable Isometric City Animation + Status Overlay */}
           <div className="lg:col-span-7 flex flex-col gap-3">
             <div
               ref={stageRef}
               className="relative min-h-[380px] sm:min-h-[440px] w-full overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)]"
             >
-              {/* Isometric City Canvas */}
               <canvas
                 ref={canvasRef}
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 z-0 block h-full w-full"
               />
 
-              {/* Top Overlay: Live Dispatch Badge & Floating Scenario Card */}
               <div className="relative z-10 flex w-full items-start justify-between gap-3 p-3">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)]/92 px-3 py-1 text-[11px] font-bold text-[var(--color-text)] shadow-[var(--shadow-sm)] backdrop-blur-md">
                   <Radio className="h-3.5 w-3.5 text-[var(--color-sos)] animate-pulse" />
@@ -1763,7 +1759,6 @@ export function IsometricHeroCanvas({
                     One Corridor • One Network
                   </span>
 
-                  {/* Floating Status Card */}
                   <div className="w-[232px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-3 text-[var(--color-text)] shadow-[var(--shadow-md)] backdrop-blur-md transition-all duration-300">
                     <div className="flex items-center gap-2.5">
                       <span

@@ -159,7 +159,16 @@ export default function OpsDashboardView() {
       }
     });
 
-    return unsub;
+    const pollTimer = !USE_MOCK
+      ? window.setInterval(() => {
+          void fetchOpsData();
+        }, 5_000)
+      : null;
+
+    return () => {
+      unsub();
+      if (pollTimer !== null) window.clearInterval(pollTimer);
+    };
   }, [adminToken, fetchOpsData, addToast]);
 
   const sortedIncidents = useMemo(() => {

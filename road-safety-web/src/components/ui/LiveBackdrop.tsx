@@ -5,7 +5,6 @@ export function LiveBackdrop() {
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
       style={{ opacity: 'var(--live-bg-opacity)' }}
     >
-      {/* Subtle drifting ambient color fields */}
       <div
         className="live-orb-a absolute -top-28 -left-24 h-96 w-96 rounded-full blur-3xl"
         style={{ background: 'radial-gradient(circle, rgba(217, 148, 56, 0.14), transparent 70%)' }}
@@ -19,21 +18,18 @@ export function LiveBackdrop() {
         style={{ background: 'radial-gradient(circle, rgba(2, 119, 189, 0.09), transparent 70%)' }}
       />
 
-      {/* Rich live highway, ring-road, and H3 corridor network */}
       <svg
         viewBox="0 0 1440 900"
         preserveAspectRatio="xMidYMid slice"
         className="h-full w-full"
         fill="none"
       >
-        {/* Static faint arterial base map */}
         <path d="M-60 130 Q 340 80, 720 190 T 1500 120" stroke="var(--color-primary)" strokeOpacity="0.09" strokeWidth="1.25" />
         <path d="M-40 420 Q 360 350, 760 440 T 1500 370" stroke="var(--color-info)" strokeOpacity="0.09" strokeWidth="1.25" />
         <path d="M-60 760 Q 420 680, 820 790 T 1500 710" stroke="var(--color-primary)" strokeOpacity="0.08" strokeWidth="1.25" />
         <path d="M160 -40 Q 250 320, 190 940" stroke="var(--color-info)" strokeOpacity="0.08" strokeWidth="1.25" />
         <path d="M1180 -40 Q 1080 420, 1260 940" stroke="var(--color-success)" strokeOpacity="0.08" strokeWidth="1.25" />
 
-        {/* Animated live emergency corridors */}
         <path
           d="M-40 220 C 280 140, 520 340, 860 250 S 1240 120, 1480 210"
           stroke="var(--color-info)"
@@ -70,7 +66,6 @@ export function LiveBackdrop() {
           className="live-corridor-line"
         />
 
-        {/* North-South & diagonal expressways */}
         <path
           d="M220 -20 C 320 260, 480 420, 410 920"
           stroke="var(--color-success)"
@@ -114,7 +109,6 @@ export function LiveBackdrop() {
           className="live-corridor-line-slow"
         />
 
-        {/* Outer ring-road arc */}
         <ellipse
           cx="720"
           cy="450"
@@ -136,7 +130,6 @@ export function LiveBackdrop() {
           className="live-corridor-line-slow"
         />
 
-        {/* Faint H3 hexagon clusters */}
         <polygon
           points="340,192 368,208 368,240 340,256 312,240 312,208"
           stroke="var(--color-info)"
@@ -156,7 +149,6 @@ export function LiveBackdrop() {
           strokeWidth="1.25"
         />
 
-        {/* Pulsing corridor hubs */}
         <g transform="translate(340, 224)">
           <circle r="14" stroke="var(--color-info)" strokeOpacity="0.38" strokeWidth="1.5" className="live-beacon-ring" />
           <circle r="3.5" fill="var(--color-info)" fillOpacity="0.55" />

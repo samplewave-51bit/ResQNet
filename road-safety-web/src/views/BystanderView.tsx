@@ -574,7 +574,6 @@ export default function BystanderView() {
               heightClassName="h-72 lg:h-[360px]"
             />
 
-            {/* 3 Simple Trust Points */}
             <div className="grid gap-3 sm:grid-cols-3">
               <Card className="border-t-4 border-t-[var(--color-primary)] bg-[var(--color-card-tint-blue)] p-4">
                 <div className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
@@ -607,7 +606,6 @@ export default function BystanderView() {
           </div>
         </div>
 
-        {/* Interactive 3D Isometric Dispatch Walkthrough (Lazy-loaded, below primary SOS controls) */}
         <Suspense fallback={null}>
           <section aria-label="How ResQNet dispatch works" className="pt-2">
             <IsometricHeroCanvas>
@@ -676,7 +674,6 @@ export default function BystanderView() {
         ]}
       />
 
-      {/* Calm Confirmation Banner */}
       <Alert
         variant={incident.status === 'CANCELLED' ? 'warning' : 'success'}
         title={

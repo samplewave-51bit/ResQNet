@@ -8,9 +8,10 @@ Government-grade emergency road-safety dispatch PWA built with **React 19 + Type
 - **Shared UI Library (`src/components/ui/`):** `Button`, `Card`, `Input`, `Select`, `StatusPill`, `Stepper`, `Alert`, `Modal`, `Toast`, `Skeleton`, `EmptyState`, `ErrorBoundary`, `Header`, `Footer`, `Breadcrumb` — previewable at `/design-system`.
 
 ## Routes
-- `/` — **Bystander SOS:** Zero-login `<2s` 1-tap emergency dispatch, GPS + map pin fallback, offline SOS queue, optional quick details, async resumable media upload, live responder tracker, and first-aid do/don't cards.
-- `/responder` — **Responder & Volunteer Console:** `AMBULANCE` / `PROFESSIONAL` login & registration, `OperationalStatus` selector (locked during mission), 12s heartbeat, incoming alert sheet, atomic `409 Conflict` screen, Google Maps navigation link, and signed media viewer.
+- `/` — **Bystander SOS:** Zero-login `<2s` 1-tap emergency dispatch, GPS + map pin fallback, offline SOS queue, optional quick details, async resumable media upload, live OSRM responder route tracker, and first-aid do/don't cards.
+- `/responder` — **Responder & Volunteer Console:** `AMBULANCE` / `PROFESSIONAL` login & registration, `OperationalStatus` selector (locked during mission), 12s heartbeat, incoming alert sheet, atomic `409 Conflict` handling, OSRM waypoint navigation with auto-arrival, Google Maps deep link, and signed media viewer.
 - `/ops` — **Control Room & Analytics:** H3 resolution-8 readiness map, severity/age incident queue, wave progress, real-time `grid.understaffed` alerts, Recharts speed/penalty analytics, CSV export, MILP rebalancing, and unit verification queue.
+- `/help`, `/privacy`, `/terms`, `/accessibility` — Bilingual GIGW 3.0 information & policy pages.
 - `/design-system` — Shared component & token showcase.
 
 ## Commands & Environment

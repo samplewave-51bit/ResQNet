@@ -54,10 +54,8 @@ export function LaunchIntroOverlay({
       transition={{ duration: 0.45, ease: 'easeInOut' }}
       className="gov-backdrop fixed inset-0 z-50 flex h-dvh w-screen flex-col justify-between overflow-hidden px-3 pt-2 pb-4 sm:px-6 sm:pt-3 sm:pb-6"
     >
-      {/* Moving Map / Corridor Backdrop Behind the Launch Animation */}
       <LiveBackdrop />
 
-      {/* Large Full-Viewport Isometric City Dispatch Animation */}
       <div className="relative z-10 mx-auto flex min-h-0 w-full flex-1 items-center justify-center">
         <IsometricHeroCanvas
           minimal
@@ -66,7 +64,6 @@ export function LaunchIntroOverlay({
         />
       </div>
 
-      {/* Staggered Government Banner Directly Below the Animation */}
       <div className="relative z-10 mx-auto w-full max-w-2xl shrink-0 space-y-2.5 pt-1 text-center">
         <motion.div
           initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 14 }}
@@ -112,7 +109,6 @@ export function LaunchIntroOverlay({
           </p>
         </motion.div>
 
-        {/* Sleek Bottom Progress Bar */}
         <div className="mx-auto max-w-md pt-0.5">
           <div className="h-1 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--color-surface-subtle)]">
             <div

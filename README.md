@@ -8,16 +8,22 @@
 
 | Directory | Role | Tech Stack |
 | :--- | :--- | :--- |
-| [`road-safety-dispatch-core/`](./road-safety-dispatch-core) | Shared Zod REST/WebSocket contracts, H3 resolution-8 grid readiness, expanding-ring responder allocation & state machines (`@samplewave-51bit/dispatch-core`) | TypeScript, Zod, `h3-js`, Vitest |
+| [`road-safety-dispatch-core/`](./road-safety-dispatch-core) | Shared Zod REST/WebSocket contracts, H3 resolution-8 grid readiness, expanding-ring responder allocation & state machines (`@samplewave-51bit/dispatch-core@0.1.2`) | TypeScript, Zod, `h3-js`, Vitest |
 | [`road-safety-api/`](./road-safety-api) | Modular Fastify backend API, atomic `SELECT ... FOR UPDATE` dispatch, WebSocket gateway, private S3/MinIO media pipeline, BullMQ escalations & stale-heartbeat worker | Node.js 20+, Fastify 5, TypeScript, PostgreSQL/PostGIS, Redis, MinIO/S3 |
 | [`road-safety-web/`](./road-safety-web) | Responsive PWA for Bystander 1-tap SOS, Responder live navigation console, and Operations H3 Grid Dashboard | React 19, TypeScript, Vite, Tailwind CSS, Leaflet, OSRM |
 | [`road-safety-optimization/`](./road-safety-optimization) | ML ETA prediction, crash severity triage, and MILP proactive ambulance repositioning benchmarks | Python, scikit-learn, SciPy (`milp`), pytest |
+
+Module guides:
+- [`road-safety-dispatch-core/README.md`](./road-safety-dispatch-core/README.md)
+- [`road-safety-api/README.md`](./road-safety-api/README.md)
+- [`road-safety-web/README.md`](./road-safety-web/README.md)
+- [`road-safety-optimization/README.md`](./road-safety-optimization/README.md)
 
 ---
 
 ## Key Capabilities
 
-- **Zero-Login Sub-2-Second SOS (`POST /api/v1/incidents`):** Bystanders trigger an emergency alert immediately using browser GPS (with Wi-Fi/network fallback and manual map-pin adjustment) without creating an account. An incident-scoped `bystanderToken` enables live tracking and non-blocking async media/detail updates (`PATCH /api/v1/incidents/:id`).
+- **Zero-Login Sub-2-Second SOS (`POST /api/v1/incidents`):** Bystanders trigger an emergency alert immediately using browser GPS (with Wi-Fi/network fallback and manual map-pin adjustment) without creating an account. An incident-scoped `bystanderToken` enables live tracking, non-blocking async media/detail updates (`PATCH /api/v1/incidents/:id`), and safe SOS cancellation (`POST /api/v1/incidents/:id/status`).
 - **Expanding H3 Ring Dispatch (`Wave 0 → Wave 1 → Wave 2`):** Uses Uber H3 resolution-8 hexagonal cells to alert nearby verified ambulances and trained professionals across grid boundaries, with grid-depletion-aware scoring (`>= 2` `AVAILABLE` ambulances per hotspot).
 - **Double-Lock Atomic Acceptance (`POST /api/v1/incidents/:id/accept`):** Combines PostgreSQL row locking (`SELECT ... FOR UPDATE`) with a partial unique index (`uniq_active_primary_ambulance`) so concurrent ambulance claims result in exactly `1 × 200 OK` and `N × 409 CONFLICT_ALREADY_CLAIMED`.
 - **Live Road-Following Tracking & Auto-Arrival:** Displays OSRM driving routes on the live map, streams real-time responder GPS updates over WebSockets, syncs incident version & victim hazard details automatically, and transitions to `ARRIVED_ON_SCENE` upon reaching the incident pin.
