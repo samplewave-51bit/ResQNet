@@ -7,7 +7,12 @@ import {
   type IncidentStatus,
   type OptionalIncidentDetails,
 } from '@samplewave-51bit/dispatch-core';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  InvalidStateTransitionError,
+  NotFoundError,
+} from '../../utils/errors.js';
 import { insertAuditLog } from '../audit/auditRepo.js';
 
 const MAX_PRO_RESPONDERS = 2;
@@ -94,6 +99,18 @@ export async function acceptIncidentAtomic(
     }
 
     const incident = incidentRes.rows[0];
+    if (
+      incident.status === 'CANCELLED' ||
+      incident.status === 'FALSE_ALARM' ||
+      incident.status === 'RESOLVED'
+    ) {
+      throw new InvalidStateTransitionError(
+        incident.status === 'CANCELLED'
+          ? 'This SOS alert was cancelled by the bystander.'
+          : `Incident is already closed (${incident.status}).`,
+      );
+    }
+
     let updatedIncidentStatus: IncidentStatus = incident.status;
 
     if (responderRole === 'AMBULANCE') {

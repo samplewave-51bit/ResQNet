@@ -259,18 +259,31 @@ export default function ResponderView() {
           }
           return prev;
         });
-      } else if (
-        event.type === 'incident.updated' &&
-        activeIncident?.id === event.incidentId
-      ) {
-        apiClient
-          .getIncident(event.incidentId, { token })
-          .then((detail) => {
-            setActiveIncident(detail);
-            const me = detail.assignedResponders.find((r) => r.responderId === user.id);
-            if (me) setOperationalStatus(me.operationalStatus);
-          })
-          .catch(() => undefined);
+      } else if (event.type === 'incident.updated') {
+        if (event.status === 'CANCELLED' || event.status === 'FALSE_ALARM') {
+          setAlertModal((prev) => {
+            if (!prev || prev.incidentId !== event.incidentId) return prev;
+            setConflictState(false);
+            setAlertFeedback('This SOS alert was cancelled by the bystander.');
+            return null;
+          });
+          if (activeIncident?.id === event.incidentId) {
+            setActiveIncident(null);
+            setAcceptedMeta(null);
+            setOperationalStatus('AVAILABLE');
+            setConflictState(false);
+            setAlertFeedback('The bystander cancelled this SOS. Your unit is back to AVAILABLE.');
+          }
+        } else if (activeIncident?.id === event.incidentId) {
+          apiClient
+            .getIncident(event.incidentId, { token })
+            .then((detail) => {
+              setActiveIncident(detail);
+              const me = detail.assignedResponders.find((r) => r.responderId === user.id);
+              if (me) setOperationalStatus(me.operationalStatus);
+            })
+            .catch(() => undefined);
+        }
       }
     });
     return unsub;
@@ -457,7 +470,15 @@ export default function ResponderView() {
       const detail = await apiClient.getIncident(incidentId, { token });
       setActiveIncident(detail);
     } catch (err) {
-      if (err instanceof ApiRequestError && err.status === 409) {
+      if (
+        err instanceof ApiRequestError &&
+        (err.code === 'INVALID_STATE_TRANSITION' ||
+          err.message.toLowerCase().includes('cancelled'))
+      ) {
+        setConflictState(false);
+        setAlertFeedback(err.message);
+        setAlertModal(null);
+      } else if (err instanceof ApiRequestError && err.status === 409) {
         setConflictState(true);
         setAlertFeedback('Another unit has already accepted this case (409 Conflict).');
         setAlertModal(null);

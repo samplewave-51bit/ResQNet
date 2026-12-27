@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Upload,
   WifiOff,
+  XCircle,
 } from 'lucide-react';
 import {
   type Coordinates,
@@ -22,6 +23,7 @@ import {
   type OptionalIncidentDetails,
   BENGALURU_DEFAULT_CENTER,
   PAN_INDIA_CITY_CENTERS,
+  canTransitionIncident,
 } from '@samplewave-51bit/dispatch-core';
 import { LiveMap } from '../components/LiveMap';
 
@@ -108,6 +110,7 @@ export default function BystanderView() {
     landmarkDescription: '',
   });
   const [patchLoading, setPatchLoading] = useState<boolean>(false);
+  const [cancelLoading, setCancelLoading] = useState<boolean>(false);
   const [patchMessage, setPatchMessage] = useState<string | null>(null);
 
   const [uploads, setUploads] = useState<MediaUploadItem[]>([]);
@@ -351,6 +354,33 @@ export default function BystanderView() {
       setPatchMessage(err instanceof Error ? err.message : 'Failed to update details');
     } finally {
       setPatchLoading(false);
+    }
+  };
+
+  const handleCancelSos = async () => {
+    if (!session || !incident) return;
+    setCancelLoading(true);
+    try {
+      await apiClient.updateIncidentStatus(
+        session.incidentId,
+        'CANCELLED',
+        session.bystanderToken,
+        incident.version,
+      );
+      handleResetSession();
+      addToast({
+        variant: 'info',
+        title: 'SOS Cancelled',
+        message: 'Nearby units have been notified that this alert was cancelled.',
+      });
+    } catch (err) {
+      addToast({
+        variant: 'danger',
+        title: 'Could Not Cancel SOS',
+        message: err instanceof Error ? err.message : 'Please try again.',
+      });
+    } finally {
+      setCancelLoading(false);
     }
   };
 
@@ -645,12 +675,28 @@ export default function BystanderView() {
       />
 
       <Alert
-        variant="success"
-        title={t.bystander.liveBannerTitle}
+        variant={incident.status === 'CANCELLED' ? 'warning' : 'success'}
+        title={
+          incident.status === 'CANCELLED'
+            ? 'SOS Cancelled'
+            : t.bystander.liveBannerTitle
+        }
         action={
-          <Button variant="secondary" onClick={handleResetSession}>
-            {t.bystander.reportAnother}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {canTransitionIncident(incident.status, 'CANCELLED') && (
+              <Button
+                variant="danger"
+                disabled={cancelLoading}
+                onClick={() => void handleCancelSos()}
+              >
+                <XCircle className="h-4 w-4" strokeWidth={1.75} />
+                {cancelLoading ? 'Cancelling...' : 'Cancel SOS'}
+              </Button>
+            )}
+            <Button variant="secondary" onClick={handleResetSession}>
+              {t.bystander.reportAnother}
+            </Button>
+          </div>
         }
       >
         <div className="mt-1 flex flex-wrap items-center gap-2">
